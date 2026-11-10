@@ -1,0 +1,26 @@
+# data and derivatives never go into git (human-subjects data, large files)
+data/
+derivatives/
+traces/
+*.nc
+*.netcdf
+*.nii
+*.nii.gz
+*.gii
+*.dscalar.nii
+*.dlabel.nii
+*.npy
+*.npz
+*.parquet
+*.sav
+
+# outputs that are regenerated
+figures/**/*.png
+figures/**/*.pdf
+
+# python / jupyter / os
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.DS_Store
+logs/
