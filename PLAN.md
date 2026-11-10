@@ -115,3 +115,10 @@ What can be published decides where "reproduce" starts:
 3. Create the paper repo (private), `analysis/` first. Port the `prep_results` notebooks to scripts that write `numbers.json`.
 4. Extract `pipelines/behaviour_model/` and `pipelines/nprf/`.
 5. Fill `RESULTS_MAP.md`, then check the manuscript against `numbers.json`.
+
+## 8. At acceptance
+
+- [ ] Optionally rename the repo to include author + year (e.g. `domains_dyscalculia_Renkert2027`, cf. `MidnightScanClub/MSC_Gratton2018_Codebase`). GitHub redirects old URLs. Do this **before** the Zenodo release.
+- [ ] Trim or move out internal notes (`PLAN.md`, `CLAUDE.md`), add `RESULTS_MAP.md` and a license, switch to public.
+- [ ] Connect to Zenodo, make a release, add the code DOI to the README and to the paper's Code availability statement.
+- [ ] Update the README citation to the journal version.
