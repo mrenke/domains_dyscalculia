@@ -107,11 +107,12 @@ def pair_image(left, right, gap=20):
 
 
 def legend(fig, y=0.02):
+    """Patch legend and R² colorbar, centred under the whole figure (one row)."""
     handles = [mpatches.Patch(color=DAN_GREEN, label='DAN (PFM)'),
                mpatches.Patch(color=OUTSIDE_GREY, label='nPRF outside DAN')]
-    fig.legend(handles=handles, loc='lower left', bbox_to_anchor=(0.08, y - 0.01), ncol=2,
+    fig.legend(handles=handles, loc='lower right', bbox_to_anchor=(0.5, y - 0.005), ncol=2,
                frameon=False, fontsize=7)
-    cax = fig.add_axes([0.58, y + 0.025, 0.34, 0.018])
+    cax = fig.add_axes([0.53, y + 0.035, 0.22, 0.018])
     cb = fig.colorbar(plt.cm.ScalarMappable(cmap=R2_CMAP, norm=Normalize(0.02, R2_MAX)),
                       cax=cax, orientation='horizontal')
     cb.set_label('nPRF R² (inside DAN)', fontsize=7)
