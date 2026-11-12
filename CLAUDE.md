@@ -2,7 +2,7 @@
 
 Study repo for the dyscalculia paper (DNumRisk dataset, 33 DD / 33 controls). **Goal: every number, figure and table in the paper and supplement can be reproduced from this repo, and each one traces to exactly one script and one input file.**
 
-Read `PLAN.md` first. It has the architecture, the inventory of where analyses live now, and the open points.
+Read `PLAN.md` first (setup, which script makes which paper item). Decisions, open points and where the original analyses live are kept **outside this repo** (it will be public): `~/git/parietal_patterns/prep_results/paperDD_DECISIONS.md`. Record new decisions there, not here; public files here (READMEs, docstrings) stay short with at most a pointer.
 
 ## Architecture (short)
 - `pipelines/` — cluster/cloud steps producing derivatives: extracted PMC-RDM model code (from `ruffgroup/dyscalculic_ddm`, bauer **v0.4.0** tag only), nPRF fit/decode (from `numrisk/fmri_analysis/encoding_model/`).
