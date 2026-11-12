@@ -10,7 +10,8 @@ Inputs (config.py): per-subject nPRF R² maps in fsLR 32k and T1w under NPRF_DIR
 vertex areas (PFM_ROOT, pipelines/pfm/ step 06), GROUP_FILE. Subjects 1–66 without
 NPRF_EXCLUDE (n = 65).
 
-Measures within the NPC (fsLR 32k): mean and median R², and the area with R² > 0.02 (cm²,
+Decodability: per subject, Pearson r between decoded and presented numerosity (right NPC),
+read from DECODING_R_FILE. Measures within the NPC (fsLR 32k): mean and median R², and the area with R² > 0.02 (cm²,
 summed individual vertex areas). Threshold sensitivity: area share above 0.01–0.05 and mean
 R² of the top 2–20% vertices. Robustness: the same in native T1w space (voxel counts).
 Group tests: t-test if the pooled measure passes normaltest (alpha .05), else
@@ -183,6 +184,8 @@ def main():
         row.update({f'mean_R2(top{p}%)': top[:int(round(p / 100 * npc.sum()))].mean() for p in TOP_PCTS})
         rows_thr.append(row)
     df = pd.DataFrame(rows).set_index('subject').join(groups)
+    dec = pd.read_csv(config.DECODING_R_FILE).set_index('subject')['r']
+    df.insert(0, 'decodability_r', dec.reindex(df.index))
     df_thr = pd.DataFrame(rows_thr).set_index('subject').join(groups)
     t1_vals = {s: r2_t1w_npc(s) for s in SUBJECTS}
     t1_missing = [s for s, v in t1_vals.items() if v is None]
@@ -192,6 +195,7 @@ def main():
 
     measures = ['mean_R2', 'median_R2', AREA]
     stats_fslr, terms = group_tests(df, measures)
+    stats_dec, _ = group_tests(df, ['decodability_r'])
     stats_thr, terms_thr = group_tests(df_thr, [c for c in df_thr.columns if c != 'group'])
     stats_t1, _ = group_tests(t1, [c for c in t1.columns if c != 'group'])
 
@@ -200,17 +204,16 @@ def main():
     compact_summary_table(df_thr, list(terms_thr), terms_thr, group_labels=GROUP_LABELS,
                           decimals={m: (1 if m.startswith('pct') else 4) for m in terms_thr}
                           ).to_csv(out / 'nprf_r2_threshold_sensitivity_summary.csv')
-    (df.join(df_thr.drop(columns='group')).join(t1.drop(columns='group').add_prefix('T1w_'))
-       .to_csv(config.NPRF_SUBJECT_MEASURES))
+    df[['group', 'decodability_r', 'mean_R2']].to_csv(config.NPRF_SUBJECT_MEASURES)   # for Fig 4
 
     fig, bbox = figure2(maps, groups, df, terms)
     fig.savefig(out / 'fig2_nprf_r2.pdf', bbox_inches=bbox)
 
     write_section('nprf_r2', __file__,
-                  {'r2_maps': str(config.NPRF_DIR), 'npc_mask': str(config.NPC_MASK_DIR),
+                  {'r2_maps': str(config.NPRF_DIR), 'decodability': str(config.DECODING_R_FILE), 'npc_mask': str(config.NPC_MASK_DIR),
                    'npc_mask_T1w': str(config.IPS_MASK_DIR), 'vertex_areas': str(config.PFM_ROOT)}, {
         'n_subjects': len(SUBJECTS), 'excluded': config.NPRF_EXCLUDE, 'r2_threshold': R2_THR,
-        'fsLR_npc': stats_fslr, 'threshold_sensitivity': stats_thr, 'native_T1w_npc': stats_t1,
+        'fsLR_npc': stats_fslr, 'decodability': stats_dec, 'threshold_sensitivity': stats_thr, 'native_T1w_npc': stats_t1,
         'native_T1w_missing_mask': t1_missing,
     })
     for name, st in {**stats_fslr, **{f'T1w {k}': v for k, v in stats_t1.items()}}.items():

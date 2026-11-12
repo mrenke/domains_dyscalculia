@@ -47,6 +47,7 @@ NEUROMAPS_FSLR = Path(os.environ.get('NEUROMAPS_FSLR', '/home/ubuntu/neuromaps-d
 # nPRF derivatives (pipelines/nprf/)
 NPRF_DIR = BIDS_RAW / 'derivatives' / 'encoding_model.denoise'       # R² maps, T1w + fsLR 32k
 IPS_MASK_DIR = BIDS_RAW / 'derivatives' / 'ips_masks'                # native-T1w NPC masks
+DECODING_R_FILE = DNUMRISK_ROOT / 'derivatives' / 'phenotype' / 'decoding_r.csv'  # nPRF decodability per subject (2024-08)
 NPRF_EXCLUDE = [3]                                                   # sub-03: no nPRF fit (n = 65)
 
 # --- outputs ------------------------------------------------------------------------------
