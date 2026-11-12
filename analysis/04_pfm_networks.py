@@ -15,7 +15,8 @@ centroid; each subject patch is assigned whole to the reference territory holdin
 its vertices; areas of patches in one territory are summed; no patch → missing. The four
 largest reference patches per hemisphere are analysed; parietal-lateral (L, R, bilateral)
 is the primary region, the other six go to the supplement. Group tests: t-test if the
-pooled measure passes normaltest (alpha .05), else Mann-Whitney U (two-sided).
+pooled measure passes normaltest (alpha .05), else Mann-Whitney U (two-sided); for the
+8 reference patches also Holm- and FDR-corrected p (family = the 8 patches).
 
 Outputs (config.OUT_PFM): figure panels (PDF), summary tables (CSV), pfm_subject_measures.csv
 (read by Fig 4), section 'pfm_networks' of config.NUMBERS_FILE.
@@ -156,6 +157,22 @@ def group_tests(df, measures):
     return out, terms
 
 
+def group_bars_figure(rows, panel_w=1.55, panel_h=1.85, gap=0.85, left=0.75, bottom=0.42, top=0.35):
+    """Bar panels stacked in one column, each the size of the bar panels in Fig 2
+    (1.55 x 1.85 in), title centred above each panel."""
+    W = left + panel_w + 0.15
+    H = bottom + len(rows) * panel_h + (len(rows) - 1) * gap + top
+    fig = plt.figure(figsize=(W, H))
+    for k, (df, m, terms, title) in enumerate(rows):
+        y = H - top - (k + 1) * panel_h - k * gap
+        ax = fig.add_axes([left / W, y / H, panel_w / W, panel_h / H])
+        plot_group_comparison_panel(ax, long_for_plot(df, m), m, 'Area (cm²)', terms[m][0], dot_size=3)
+        ax.yaxis.label.set_size(9)
+        ax.set_title(title, fontsize=9, pad=6)
+        sns.despine(ax=ax, offset=5, trim=True)
+    return fig
+
+
 def long_for_plot(df, m):
     d = df[[m, 'group']].dropna().copy()
     d['group_label'] = d['group'].map(GROUP_LABELS)
@@ -196,13 +213,6 @@ def main():
     # Fig 3: network areas in the NPC
     npc_areas = npc_network_areas(npc).join(groups, how='inner')
     npc_stats, npc_terms = group_tests(npc_areas, list(NPC_NETWORKS))
-    fig, axes = plt.subplots(1, 2, figsize=(3.6, 2.8), constrained_layout=True)
-    for ax, net in zip(axes, NPC_NETWORKS):
-        plot_group_comparison_panel(ax, long_for_plot(npc_areas, net), net, NPC_NETWORKS[net],
-                                    npc_terms[net][0], dot_size=3)
-        add_subpanel_label(ax, net, dy=1.05, fontsize=8)
-    sns.despine(fig=fig, offset=5, trim=True)
-    fig.savefig(out / 'fig3_npc_networks_group_comparison.pdf', bbox_inches='tight')
     compact_summary_table(npc_areas, list(NPC_NETWORKS), npc_terms, group_labels=GROUP_LABELS,
                           unit='cm²', decimals=1).to_csv(out / 'npc_networks_summary.csv')
 
@@ -239,22 +249,20 @@ def main():
     patch_areas = dan_patch_areas(ref_df, top).join(groups, how='inner')
     patch_measures = PARIETAL + [f'{h}_{l}' for l in OTHER_LOBES for h in 'LR']
     patch_stats, patch_terms = group_tests(patch_areas, patch_measures)
+    from statsmodels.stats.multitest import multipletests
+    family = [m for m in patch_measures if not m.startswith('bilateral')]   # the 8 reference patches
+    for method in ['holm', 'fdr_bh']:
+        corrected = multipletests([patch_stats[m]['p'] for m in family], method=method)[1]
+        for m, pc in zip(family, corrected):
+            patch_stats[m][f'p_{method}'] = float(pc)
     compact_summary_table(patch_areas, patch_measures, patch_terms, group_labels=GROUP_LABELS,
                           unit='cm²', decimals=1).to_csv(out / 'dan_patches_summary.csv')
 
-    # Fig 3: parietal-lateral patches (L, R shared scale; bilateral)
-    fig, axes = plt.subplots(1, 3, figsize=(5.0, 2.6), constrained_layout=True)
-    lr = [long_for_plot(patch_areas, m)[m] for m in PARIETAL[:2]]
-    top_y, br_y = max(map(panel_top, lr)), max(map(panel_bracket_y, lr))
-    for ax, m in zip(axes, PARIETAL):
-        kw = {'ymax': top_y, 'bracket_y': br_y} if m != PARIETAL[2] else {}
-        plot_group_comparison_panel(ax, long_for_plot(patch_areas, m), m,
-                                    'Patch area (cm²)' if ax is axes[0] else '',
-                                    patch_terms[m][0], dot_size=3, **kw)
-        add_subpanel_label(ax, m.split('_')[0].replace('bilateral', 'L + R'), dy=1.05, fontsize=8)
-    fig.suptitle('DAN parietal-lateral patch', fontsize=9)
-    sns.despine(fig=fig, offset=5, trim=True)
-    fig.savefig(out / 'fig3_dan_parietal_patches.pdf', bbox_inches='tight')
+    # Fig 3: group comparisons, one column: Visual2 and DAN in the NPC, R parietal-lateral patch
+    rows = [(npc_areas, 'Visual2', npc_terms, 'Visual2 in NPC'),
+            (npc_areas, 'Dorsal-attention', npc_terms, 'DAN in NPC'),
+            (patch_areas, 'R_parietal-lateral', patch_terms, 'R parietal-lateral DAN patch')]
+    group_bars_figure(rows).savefig(out / 'fig3_group_comparisons.pdf')
 
     # Supplement: the other six reference patches (hemisphere x lobe)
     fig, axes = plt.subplots(2, 3, figsize=(5.6, 4.2), constrained_layout=True)
