@@ -15,8 +15,11 @@ centroid; each subject patch is assigned whole to the reference territory holdin
 its vertices; areas of patches in one territory are summed; no patch → missing. The four
 largest reference patches per hemisphere are analysed; parietal-lateral (L, R, bilateral)
 is the primary region, the other six go to the supplement. Group tests: t-test if the
-pooled measure passes normaltest (alpha .05), else Mann-Whitney U (two-sided); for the
-8 reference patches also Holm- and FDR-corrected p (family = the 8 patches).
+pooled measure passes normaltest (alpha .05), else Mann-Whitney U (two-sided); both tests
+are stored in numbers.json for every measure. For the
+8 reference patches also Holm- and FDR-corrected p (family = the 8 patches). Supp Table 3:
+whole-brain area per network (networks in >= half of the subjects; missing = 0 cm²),
+Holm/FDR over those networks.
 
 Outputs (config.OUT_PFM): figure panels (PDF), summary tables (CSV), pfm_subject_measures.csv
 (read by Fig 4), section 'pfm_networks' of config.NUMBERS_FILE.
@@ -34,6 +37,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import seaborn as sns
+from scipy.stats import mannwhitneyu, ttest_ind
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE.parent), str(HERE)]
@@ -49,7 +53,7 @@ from pfm_maps._settings import CA19_NAMES, ca19_cmap  # noqa: E402
 REF = config.PFM_REF
 SUBJECTS = list(range(1, 67))
 DAN = patches.network_label(REF)
-NPC_NETWORKS = {'Visual2': 'Visual2 area in NPC (cm²)', 'Dorsal-attention': 'DAN area in NPC (cm²)'}
+NPC_NETWORKS = ['Dorsal-attention', 'Somatomotor', 'Visual2']   # present in the NPC of every subject
 PARIETAL = ['L_parietal-lateral', 'R_parietal-lateral', 'bilateral_parietal-lateral']
 OTHER_LOBES = ['frontal-lateral', 'frontal-medial-dorsal', 'temporal']
 EXAMPLES_NPC = {1: 'Control', 45: 'Dyscalculia'}
@@ -149,8 +153,12 @@ def group_tests(df, measures):
         sub = df[[m, 'group']].dropna()
         stat, term = between_group_comparison(sub, m, group_names=(0, 1))
         terms[m] = (stat, term)
+        c, d = sub.loc[sub['group'] == 0, m], sub.loc[sub['group'] == 1, m]
         out[m] = {'test': 't-test' if term == 't' else 'Mann-Whitney U',
-                  'statistic': float(stat.statistic), 'p': float(stat.pvalue)}
+                  'statistic': float(stat.statistic), 'p': float(stat.pvalue),
+                  'all': {'mean': float(sub[m].mean()), 'sd': float(sub[m].std()), 'n': int(len(sub))},
+                  'mann_whitney': {'U': float(mannwhitneyu(c, d).statistic), 'p': float(mannwhitneyu(c, d).pvalue)},
+                  't_test': {'t': float(ttest_ind(c, d).statistic), 'p': float(ttest_ind(c, d).pvalue)}}
         for g, name in [(0, 'control'), (1, 'dyscalculia')]:
             v = sub.loc[sub['group'] == g, m]
             out[m][name] = {'mean': float(v.mean()), 'sd': float(v.std()), 'n': int(len(v))}
@@ -171,6 +179,19 @@ def group_bars_figure(rows, panel_w=1.55, panel_h=1.85, gap=0.85, left=0.75, bot
         ax.set_title(title, fontsize=9, pad=6)
         sns.despine(ax=ax, offset=5, trim=True)
     return fig
+
+
+def corrected_table(df, measures, stats, terms, family):
+    """Summary table + Holm- and FDR-corrected p over `family` (also stored in `stats`)."""
+    from statsmodels.stats.multitest import multipletests
+    for method in ['holm', 'fdr_bh']:
+        for m, pc in zip(family, multipletests([stats[m]['p'] for m in family], method=method)[1]):
+            stats[m][f'p_{method}'] = float(pc)
+    table = compact_summary_table(df, measures, terms, group_labels=GROUP_LABELS, unit='cm²', decimals=1)
+    fmt = lambda p: '<0.001' if p < 0.0005 else f'{p:.3f}'
+    for method, col in [('holm', 'p (Holm)'), ('fdr_bh', 'p (FDR)')]:
+        table[col] = [fmt(stats[m][f'p_{method}']) if f'p_{method}' in stats[m] else '' for m in table.index]
+    return table
 
 
 def long_for_plot(df, m):
@@ -216,6 +237,18 @@ def main():
     compact_summary_table(npc_areas, list(NPC_NETWORKS), npc_terms, group_labels=GROUP_LABELS,
                           unit='cm²', decimals=1).to_csv(out / 'npc_networks_summary.csv')
 
+    # Supp Table 3: whole-brain network area. A network missing from a subject's map counts
+    # as 0 cm²; networks present in fewer than half of the subjects are only counted.
+    whole = roi.roi_network_table(SUBJECTS, REF, None).pivot(index='subject', columns='network',
+                                                              values='size')
+    whole.index = [int(str(s).removeprefix('sub-')) for s in whole.index]
+    n_present = whole.notna().sum().astype(int).to_dict()
+    whole_nets = [n for n in CA19_NAMES.values() if n_present.get(n, 0) >= len(SUBJECTS) / 2]
+    whole = whole[whole_nets].fillna(0).join(groups, how='inner')
+    whole_stats, whole_terms = group_tests(whole, whole_nets)
+    corrected_table(whole, whole_nets, whole_stats, whole_terms, whole_nets).to_csv(
+        out / 'supp_table3_wholebrain_networks.csv')
+
     # Fig 3: reference DAN patches (top 4 per hemisphere)
     ref_df, patch_map = patches.reference_patches(REF)
     top = patches.top_reference_patches(ref_df, 4)
@@ -249,19 +282,9 @@ def main():
     patch_areas = dan_patch_areas(ref_df, top).join(groups, how='inner')
     patch_measures = PARIETAL + [f'{h}_{l}' for l in OTHER_LOBES for h in 'LR']
     patch_stats, patch_terms = group_tests(patch_areas, patch_measures)
-    from statsmodels.stats.multitest import multipletests
     family = [m for m in patch_measures if not m.startswith('bilateral')]   # the 8 reference patches
-    for method in ['holm', 'fdr_bh']:
-        corrected = multipletests([patch_stats[m]['p'] for m in family], method=method)[1]
-        for m, pc in zip(family, corrected):
-            patch_stats[m][f'p_{method}'] = float(pc)
-    table = compact_summary_table(patch_areas, patch_measures, patch_terms, group_labels=GROUP_LABELS,
-                                  unit='cm²', decimals=1)
-    fmt = lambda p: '<0.001' if p < 0.0005 else f'{p:.3f}'
-    for method, col in [('holm', 'p (Holm)'), ('fdr_bh', 'p (FDR)')]:
-        table[col] = [fmt(patch_stats[m][f'p_{method}']) if f'p_{method}' in patch_stats[m] else ''
-                      for m in table.index]
-    table.to_csv(out / 'dan_patches_summary.csv')
+    corrected_table(patch_areas, patch_measures, patch_stats, patch_terms, family).to_csv(
+        out / 'dan_patches_summary.csv')
 
     # Fig 3: group comparisons, one column: Visual2 and DAN in the NPC, R parietal-lateral patch
     rows = [(npc_areas, 'Visual2', npc_terms, 'Visual2 in NPC'),
@@ -303,11 +326,11 @@ def main():
                            dy=1.03, fontsize=7)
     fig.savefig(out / 'fig3_dan_patches_examples.pdf', bbox_inches='tight')
 
-    # per-subject measures for Fig 4
-    subj = (npc_areas.drop(columns='group')
-            .rename(columns={'Visual2': 'npc_visual2_cm2', 'Dorsal-attention': 'npc_dan_cm2'})
-            .join(patch_areas[patch_measures].add_prefix('dan_patch_').add_suffix('_cm2'), how='outer'))
-    subj.insert(0, 'group', groups.reindex(subj.index))
+    # per-subject measures for Fig 4: the three measures of interest only
+    subj = pd.DataFrame({'group': groups,
+                         'npc_visual2_cm2': npc_areas['Visual2'],
+                         'npc_dan_cm2': npc_areas['Dorsal-attention'],
+                         'dan_patch_R_parietal_lateral_cm2': patch_areas['R_parietal-lateral']})
     subj.index.name = 'subject'
     subj.to_csv(config.PFM_SUBJECT_MEASURES)
 
@@ -316,6 +339,7 @@ def main():
         'labelling': 'plurality', 'patch_assignment': 'territory (reference patches >= 10 vertices)',
         'reference_patches_analysed': top,
         'npc_networks': npc_stats, 'dan_patches': patch_stats,
+        'wholebrain_networks': whole_stats, 'wholebrain_n_subjects_with_network': n_present,
     })
 
     for name, st in {**npc_stats, **patch_stats}.items():
