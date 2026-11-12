@@ -27,9 +27,9 @@ this repo
 | Supp Note 1: missed deadlines (2.2% vs 1.3%, U = 679, p = .04 **one-sided**) | `analysis/01_behaviour_raw_probit.py` | ✅ (first in Gilles's `w0_vs_missing.py`) |
 | Supp Fig 4: RDM vs DDM, RT by overall magnitude (PPC) + LOO | `analysis/supplement/supp_fig4_rdm_vs_ddm.py` | ✅ Δelpd 736.3 (se 49.3) for `rdm_max` vs `ddm_full` (text: 738, from `rdm_full`) |
 | Supp Fig 5: choice-only refit simulation | `pipelines/behaviour_model/simulate_refit.py` | open: source of the paper's numbers (1,000 datasets, 82% / 99.5%) unknown. Gilles's notes call the existing `recover_boot/` reps obsolete (old recipe) and RDM recovery not yet done |
-| Fig 2, Supp Table 2 (nPRF R², fsLR 32k + robustness checks) | `analysis/03_nprf.py` | **next**, from `paperDD_neuralFig1_v2` |
+| Fig 2, Supp Table 2 (nPRF R², fsLR 32k + threshold sensitivity, native-T1w check) | `analysis/03_nprf.py` | ✅ R² mapped T1w → fsLR directly; mean R² U = 707, p = .019 (was .020) |
 | Decoding precision (nPRF r) | `analysis/03_nprf.py` | open: `decoding_r.csv` (2024) has no writer; find the code |
-| Fig 3, Supp Tables 3–4 (NPC networks, DAN patches) | `analysis/04_pfm_networks.py` | open, from `paperDD_neuralFig2`, territory matching |
+| Fig 3, Supp Tables 3–4 (NPC networks, DAN patches) + Supp Fig other DAN patches | `analysis/04_pfm_networks.py` | ✅ territory matching; parietal-lateral in the main figure, frontal/temporal patches in the supplement |
 | Supp Note: PFM labelling sensitivity (Jaccard) | `pfm_pattern_pipeline/projects/dnumrisk/paperDD_labelling_sensitivity.py` | numbers exist there; decide whether to bring here |
 | Fig 4, Williams tests, Supp Note 4 | `analysis/05_brain_behaviour.py` | interim: `analysis/notebooks/fig4_behaviour_neural.ipynb` (neural inputs still old CSVs) |
 | Table 1 (participants) | `analysis/06_participants.py` | open: find the script |

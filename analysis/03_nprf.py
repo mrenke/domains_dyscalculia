@@ -58,12 +58,16 @@ def r2_fslr(sub):
 
 
 def r2_t1w_npc(sub):
+    """R² values inside the native-T1w NPC mask; None if the map or a mask is missing."""
     from nilearn import image
     s = f'sub-{sub:02d}'
-    img = nib.load(config.NPRF_DIR / s / 'ses-1' / 'func' / f'{s}_ses-1_desc-r2.optim_space-T1w_pars.nii.gz')
+    r2 = config.NPRF_DIR / s / 'ses-1' / 'func' / f'{s}_ses-1_desc-r2.optim_space-T1w_pars.nii.gz'
+    masks = [config.IPS_MASK_DIR / s / f'{s}_space-T1w_desc-NPC_{h}.nii.gz' for h in 'LR']
+    if not all(f.exists() for f in [r2, *masks]):
+        return None
+    img = nib.load(r2)
     mask = np.zeros(img.shape[:3], dtype=bool)
-    for h in 'LR':
-        m = config.IPS_MASK_DIR / s / f'{s}_space-T1w_desc-NPC_{h}.nii.gz'
+    for m in masks:
         mask |= image.resample_to_img(str(m), img, interpolation='nearest').get_fdata().squeeze() > 0
     return img.get_fdata()[mask]
 
@@ -180,9 +184,11 @@ def main():
         rows_thr.append(row)
     df = pd.DataFrame(rows).set_index('subject').join(groups)
     df_thr = pd.DataFrame(rows_thr).set_index('subject').join(groups)
-    t1 = pd.DataFrame([{'subject': s, 'mean_R2': (v := r2_t1w_npc(s)).mean(), 'median_R2': np.median(v),
-                        f'n_voxels(r2>{R2_THR})': int((v > R2_THR).sum())} for s in SUBJECTS]
-                      ).set_index('subject').join(groups)
+    t1_vals = {s: r2_t1w_npc(s) for s in SUBJECTS}
+    t1_missing = [s for s, v in t1_vals.items() if v is None]
+    t1 = pd.DataFrame([{'subject': s, 'mean_R2': v.mean(), 'median_R2': np.median(v),
+                        f'n_voxels(r2>{R2_THR})': int((v > R2_THR).sum())}
+                       for s, v in t1_vals.items() if v is not None]).set_index('subject').join(groups)
 
     measures = ['mean_R2', 'median_R2', AREA]
     stats_fslr, terms = group_tests(df, measures)
@@ -205,6 +211,7 @@ def main():
                    'npc_mask_T1w': str(config.IPS_MASK_DIR), 'vertex_areas': str(config.PFM_ROOT)}, {
         'n_subjects': len(SUBJECTS), 'excluded': config.NPRF_EXCLUDE, 'r2_threshold': R2_THR,
         'fsLR_npc': stats_fslr, 'threshold_sensitivity': stats_thr, 'native_T1w_npc': stats_t1,
+        'native_T1w_missing_mask': t1_missing,
     })
     for name, st in {**stats_fslr, **{f'T1w {k}': v for k, v in stats_t1.items()}}.items():
         print(f"{name:26s} {st['test'][:1]} = {st['statistic']:7.2f}  p = {st['p']:.4f}  "
