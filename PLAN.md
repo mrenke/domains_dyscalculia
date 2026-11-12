@@ -49,7 +49,7 @@ Fits (`pipelines/behaviour_model/`, not rerun; the traces in use are the origina
 - **2026-11-11 Behavioural fit.** All PMC-RDM numbers come from `rdm_max_cont_hn`. `rdm_full_cont_hn` is dropped; Supp Fig 4 compares `rdm_max` with `ddm_full` (legend: the DDM has a group term on 4 parameters and no w₀/w_s). Fig 1E shows perceptual noise, memory noise and a; w₀ is reported only in Supp Note 1.
 - **2026-11-11 nPRF.** Keep the 2024 fits and decoding as derivatives, no rerun (the GLM procedure changed little).
 - **2026-11-11 Envs.** One env per domain (behaviour / neural), shared by pipeline and analysis scripts.
-- **2026-11-12 PFM pipeline copied.** `pfm_pattern_pipeline` is still under construction and may stay private, so the version that produced the paper's maps (@ `9cec5ed`, 2026-05-30) is copied unchanged into `pipelines/pfm/` (README there: why this commit). Proposed: copy the downstream helpers used by Fig 3 into `analysis/` as well, so the repo doesn't depend on `pfm_pattern_pipeline` (pending decision).
+- **2026-11-12 PFM pipeline copied.** `pfm_pattern_pipeline` is still under construction and may stay private, so the version that produced the paper's maps (@ `9cec5ed`, 2026-05-30) is copied unchanged into `pipelines/pfm/` (why this commit, what is left out: `pfm_pattern_pipeline/projects/dnumrisk/README.md`). Proposed: copy the downstream helpers used by Fig 3 into `analysis/` as well, so the repo doesn't depend on `pfm_pattern_pipeline` (pending decision).
 
 ## 4. Open points
 
