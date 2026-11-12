@@ -29,7 +29,7 @@ this repo
 | Supp Fig 5: choice-only refit simulation | `pipelines/behaviour_model/simulate_refit.py` | open: source of the paper's numbers (1,000 datasets, 82% / 99.5%) unknown. Gilles's notes call the existing `recover_boot/` reps obsolete (old recipe) and RDM recovery not yet done |
 | Fig 2, Supp Table 2 (nPRF R², fsLR 32k + threshold sensitivity, native-T1w check) | `analysis/03_nprf.py` | ✅ R² mapped T1w → fsLR directly; mean R² U = 707, p = .019 (was .020) |
 | Decoding precision (nPRF r) | `analysis/03_nprf.py` | read from `decoding_r.csv` (2024) for now |
-| Supp Fig 3: DAN (PFM) and nPRF R² overlay, example subjects, fsLR 32k | `analysis/supplement/supp_fig3_dan_nprf_overlay.py` | script done; subjects + R² threshold to confirm (was fsaverage5, from `thesis_ch-DD-neuro_03_scloud.ipynb`) |
+| Supp Fig 3: DAN (PFM) and nPRF R² overlay, example subjects, fsLR 32k | `analysis/supplement/supp_fig3_dan_nprf_overlay.py` | ✅ sub-01, 12 (control), 17, 51 (DD); R² > 0.02, sub-12 > 0.05 |
 | Fig 3, Supp Tables 3–4 (NPC networks, DAN patches) + Supp Fig other DAN patches | `analysis/04_pfm_networks.py` | ✅ territory matching; parietal-lateral in the main figure, frontal/temporal patches in the supplement |
 | Supp Note: PFM labelling sensitivity (Jaccard) | `pfm_pattern_pipeline/projects/dnumrisk/paperDD_labelling_sensitivity.py` | numbers exist there; decide whether to bring here |
 | Fig 4, Williams tests, Supp Note 4 | `analysis/05_brain_behaviour.py` | ✅ from the per-subject files of 02–04 |
