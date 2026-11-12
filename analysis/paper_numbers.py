@@ -38,5 +38,6 @@ def write_section(section, script, input_file, values):
         'written': datetime.datetime.now().isoformat(timespec='seconds'),
         'values': values,
     }
-    path.write_text(json.dumps(data, indent=2, sort_keys=False) + '\n')
+    path.write_text(json.dumps(data, indent=2, sort_keys=False,
+                               default=lambda o: o.item() if hasattr(o, 'item') else str(o)) + '\n')
     return path

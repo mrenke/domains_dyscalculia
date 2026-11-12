@@ -63,17 +63,6 @@ OUT_NPRF = OUTPUT_DIR / 'nprf'
 OUT_PFM = OUTPUT_DIR / 'pfm'
 OUT_BRAIN_BEHAVIOUR = OUTPUT_DIR / 'brain_behaviour'
 
-# --- interim inputs (to be replaced) ----------------------------------------------------------
-# Fig 4's neural measures until the nPRF (Fig 2) and PFM (Fig 3) notebooks are ported and
-# write their own per-subject files (PLAN.md §5a, decision 3). Provenance is unclear for some.
-INTERIM_PHENOTYPE = DNUMRISK_ROOT / 'derivatives' / 'phenotype'
-INTERIM_NEURAL_FILES = {
-    'decoding_r': INTERIM_PHENOTYPE / 'decoding_r.csv',               # 2024-08, writer commented out
-    'nprf_r2': INTERIM_PHENOTYPE / 'nPRF_R2area.csv',                 # writer not found; Mac name nPRF_r2area.csv
-    'npc_networks': INTERIM_PHENOTYPE / 'netsPFM_indArea_NPC.csv',    # 2026-05-20, reference unclear
-    'dan_patches': INTERIM_PHENOTYPE / 'netsPFM_DANpatches_refAtlas-ca19magjudgeDDnr.csv',  # nearest-centroid
-}
-
 # subject-level raw accuracy / RT and probit estimates, written by analysis/01_behaviour_raw_probit.py
 RAW_PROBIT_SUBJECT = OUT_BEHAVIOUR / 'raw_probit_subject_measures.csv'
 # subject-level PMC-RDM parameters, written by analysis/02_behaviour_pmc.py and read by
