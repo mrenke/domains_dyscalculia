@@ -7,7 +7,8 @@ Environment: neural (`numrefields`; nilearn, neuromaps).
 
 Inputs (config.py): per-subject PFM network maps (PFM_ROOT, reference PFM_REF) and nPRF R²
 maps in fsLR 32k (NPRF_DIR). Two control and two dyscalculic example subjects, each with its
-own R² threshold (sub-12 has very strong R² maps). Colours: DAN without supra-threshold R² in
+own R² threshold (sub-12 has very strong R² maps); isolated supra-threshold pieces smaller
+than MIN_PATCH_MM2 are not shown. Colours: DAN without supra-threshold R² in
 the DAN green of Fig 3; supra-threshold R² inside the DAN in the R² colormap of Fig 2 (magma);
 supra-threshold R² outside the DAN in dark grey; remaining cortex light grey (as Fig 2 / Fig 3).
 
@@ -35,6 +36,7 @@ from pfm_maps._settings import CA19_RGBA  # noqa: E402
 
 EXAMPLES = {1: 0.02, 12: 0.05, 17: 0.02, 51: 0.02}     # subject: R² threshold (sub-12: very strong R²)
 R2_MAX = 0.08                                            # top of the R² colour scale
+MIN_PATCH_MM2 = 100    # drop isolated supra-threshold R² pieces smaller than this (template area)
 VIEW = {'L': (30, 225), 'R': (30, -45)}   # posterior-lateral, as the Fig 3 example subjects
 DARKNESS = 1.0          # sulcal shading as in the Fig 3 surface panels
 
@@ -53,12 +55,27 @@ def r2_fslr(sub):
                            .agg_data() for h in 'LR'])
 
 
+def drop_small_patches(mask, min_mm2=MIN_PATCH_MM2):
+    """Remove connected pieces of `mask` (per hemisphere, template mesh) smaller than min_mm2."""
+    from scipy.sparse.csgraph import connected_components
+    out = mask.copy()
+    area = surfaces.template_vertex_areas()
+    for h in 'LR':
+        sl = surfaces.hemi_slice(h)
+        adj, _ = surfaces.template_adj_and_coords(h)
+        verts = np.flatnonzero(mask[sl])
+        n, comp = connected_components(adj[verts][:, verts], directed=False)
+        sizes = np.bincount(comp, weights=area[sl][verts], minlength=n)
+        out[sl.start + verts[sizes[comp] < min_mm2]] = False
+    return out
+
+
 def overlay_codes(sub, threshold):
     """0 = background (light grey, as the other surface figures), 1 = DAN without nPRF,
     2 = nPRF outside the DAN, 3..258 = nPRF inside the DAN (by R²)."""
     dan = data.load_network_map(sub, config.PFM_REF) == patches.network_label(config.PFM_REF)
     r2 = r2_fslr(sub)
-    nprf = r2 > threshold
+    nprf = drop_small_patches(r2 > threshold)
     out = np.zeros(dan.shape)
     out[dan & ~nprf] = 1
     out[~dan & nprf] = 2
