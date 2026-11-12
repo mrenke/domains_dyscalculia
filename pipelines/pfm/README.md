@@ -2,8 +2,7 @@
 
 Precision functional mapping after Gordon et al. (2017) in fsLR 32k: the individual network
 maps used in the paper. Steps 01 (denoising) to 06 (individual vertex areas), as run for
-this dataset. Copied from `mrenke/pfm_pattern_pipeline` @ `9cec5ed`; notes on this copy:
-`pfm_pattern_pipeline/projects/dnumrisk/README.md`.
+this dataset. Notes: `pfm_pattern_pipeline/projects/dnumrisk/README.md`.
 
 Run from this folder (the scripts import the local `config.py`, which holds the paths):
 
