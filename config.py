@@ -44,6 +44,11 @@ PFM_REF = 'ca19magjudgeDDnr'                                 # reference map use
 NPC_MASK_DIR = BIDS_RAW / 'derivatives' / 'surface_masks'    # desc-NPC_<H>_space-fslr_den-32k_*.label.gii
 NEUROMAPS_FSLR = Path(os.environ.get('NEUROMAPS_FSLR', '/home/ubuntu/neuromaps-data/atlases/fsLR'))
 
+# nPRF derivatives (pipelines/nprf/)
+NPRF_DIR = BIDS_RAW / 'derivatives' / 'encoding_model.denoise'       # R² maps, T1w + fsLR 32k
+IPS_MASK_DIR = BIDS_RAW / 'derivatives' / 'ips_masks'                # native-T1w NPC masks
+NPRF_EXCLUDE = [3]                                                   # sub-03: no nPRF fit (n = 65)
+
 # --- outputs ------------------------------------------------------------------------------
 # Fresh, versioned folder written only by this repo. Never write into the files directly
 # under paper_materials/ (submitted version, old names).
@@ -53,6 +58,8 @@ NUMBERS_FILE = OUTPUT_DIR / 'numbers.json'
 
 # one subfolder per result section
 OUT_BEHAVIOUR = OUTPUT_DIR / 'behaviour'
+OUT_NPRF = OUTPUT_DIR / 'nprf'
+OUT_PFM = OUTPUT_DIR / 'pfm'
 OUT_BRAIN_BEHAVIOUR = OUTPUT_DIR / 'brain_behaviour'
 
 # --- interim inputs (to be replaced) ----------------------------------------------------------
@@ -71,5 +78,8 @@ RAW_PROBIT_SUBJECT = OUT_BEHAVIOUR / 'raw_probit_subject_measures.csv'
 # subject-level PMC-RDM parameters, written by analysis/02_behaviour_pmc.py and read by
 # every downstream script (Fig 4, Supp Figs 1-2, Supp Note 1) -- never numrisk's registry
 PMC_RDM_SUBJECT_PARAMS = OUT_BEHAVIOUR / 'pmc_rdm_subject_params.csv'
+# subject-level neural measures, written by 03 / 04 and read by Fig 4
+NPRF_SUBJECT_MEASURES = OUT_NPRF / 'nprf_subject_measures.csv'
+PFM_SUBJECT_MEASURES = OUT_PFM / 'pfm_subject_measures.csv'
 # all subject-level task measures behind Supp Figs 1-2 (raw, probit, PMC-RDM, choice-only PMC)
 TASK_SUBJECT_MEASURES = OUT_BEHAVIOUR / 'task_subject_measures.csv'

@@ -1,0 +1,316 @@
+"""PFM networks: Fig 3 (network areas in the NPC, DAN patches), Supp Fig of the other DAN
+patches, tables and per-subject measures.
+
+    python analysis/04_pfm_networks.py
+
+Environment: neural (`numrefields`; nilearn, neuromaps).
+
+Inputs (config.py): per-subject consensus network maps and individual vertex areas under
+PFM_ROOT (pipelines/pfm/), reference atlas PFM_REF, NPC mask, GROUP_FILE.
+
+Method: networks labelled by plurality vote against the reference (as the maps on disk).
+Network area = summed individual vertex area (cm²). DAN patches = connected DAN pieces per
+hemisphere; reference patches = those of the reference atlas (≥ 10 vertices), named by
+centroid; each subject patch is assigned whole to the reference territory holding most of
+its vertices; areas of patches in one territory are summed; no patch → missing. The four
+largest reference patches per hemisphere are analysed; parietal-lateral (L, R, bilateral)
+is the primary region, the other six go to the supplement. Group tests: t-test if the
+pooled measure passes normaltest (alpha .05), else Mann-Whitney U (two-sided).
+
+Outputs (config.OUT_PFM): figure panels (PDF), summary tables (CSV), pfm_subject_measures.csv
+(read by Fig 4), section 'pfm_networks' of config.NUMBERS_FILE.
+
+Converted from parietal_patterns/prep_results/paperDD_neuralFig2.ipynb; DAN patches now
+assigned by territory instead of nearest centroid.
+"""
+import colorsys
+import sys
+from pathlib import Path
+
+import matplotlib.colors as mcolors
+import matplotlib.patches as mpatches
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+import seaborn as sns
+
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE.parent), str(HERE)]
+import config  # noqa: E402
+from paper_numbers import write_section  # noqa: E402
+from plotting import (set_style, render_surf_panel, plot_group_comparison_panel,  # noqa: E402
+                      panel_top, panel_bracket_y, add_subpanel_label,
+                      GROUP_LABELS, GROUP_ORDER, GROUP_PALETTE)
+from pfm_maps import data, patches, roi, surfaces  # noqa: E402
+from pfm_maps.stats import between_group_comparison, compact_summary_table  # noqa: E402
+from pfm_maps._settings import CA19_NAMES, ca19_cmap  # noqa: E402
+
+REF = config.PFM_REF
+SUBJECTS = list(range(1, 67))
+DAN = patches.network_label(REF)
+NPC_NETWORKS = {'Visual2': 'Visual2 area in NPC (cm²)', 'Dorsal-attention': 'DAN area in NPC (cm²)'}
+PARIETAL = ['L_parietal-lateral', 'R_parietal-lateral', 'bilateral_parietal-lateral']
+OTHER_LOBES = ['frontal-lateral', 'frontal-medial-dorsal', 'temporal']
+EXAMPLES_NPC = {1: 'Control', 45: 'Dyscalculia'}
+EXAMPLES_PATCH = [57, 52, 13, 34]
+VIEW_L, VIEW_R = (30, 225), (30, -45)      # 'slight posterior-lateral' camera (as Fig 2)
+PATCH_COLORS = ['#D6D6D6', '#222E71', '#26828E', '#35B779', '#B9FD25',
+                '#F4D63F', '#F3A112', '#8A2219', '#8E44AD']
+
+
+# --- surfaces --------------------------------------------------------------------------------
+
+def fslr_surfaces():
+    """Inflated meshes + sulc with the HCP sign flipped to FreeSurfer convention (as Fig 2)."""
+    import tempfile
+    import nibabel as nib
+    from neuromaps.datasets import fetch_atlas
+    fslr = fetch_atlas('fsLR', '32k')
+    tmp = tempfile.mkdtemp()
+    sulc = {}
+    for h in 'LR':
+        g = nib.load(getattr(fslr['sulc'], h))
+        g.darrays[0].data = -g.darrays[0].data
+        sulc[h] = str(Path(tmp) / f'sulc_{h}.shape.gii')
+        nib.save(g, sulc[h])
+    return {h: str(getattr(fslr['inflated'], h)) for h in 'LR'}, sulc
+
+
+def mute_cmap(cmap, sat=0.75, val=0.95, unassigned='#BEBEBE'):
+    """Desaturate / darken network colours so the sulcal shading stays visible."""
+    colors = []
+    for r, g, b, a in cmap.colors:
+        h, s, v = colorsys.rgb_to_hsv(r, g, b)
+        colors.append((*colorsys.hsv_to_rgb(h, s * sat, v * val), a))
+    colors[0] = mcolors.to_rgba(unassigned)
+    return mcolors.ListedColormap(colors)
+
+
+def surf_pair(infl, sulc, full_map, cmap, vmin, vmax, views, darkness=1.0, hemi_arg=True):
+    return {h: render_surf_panel(infl[h], sulc[h], full_map[surfaces.hemi_slice(h)], views[h],
+                                 cmap, vmin, vmax, darkness=darkness,
+                                 **({'hemi': 'left' if h == 'L' else 'right'} if hemi_arg else {}))
+            for h in 'LR'}
+
+
+def pair_figure(imgs, legend_handles=None, ncol=4, legend_y=-0.18):
+    fig, axes = plt.subplots(1, 2, figsize=(7.25, 3.15), constrained_layout=True)
+    for ax, h in zip(axes, 'LR'):
+        ax.imshow(imgs[h])
+        ax.axis('off')
+        ax.text(0.5, 1.0, h, transform=ax.transAxes, ha='center', va='bottom', fontsize=10)
+    if legend_handles:
+        fig.legend(handles=legend_handles, loc='lower center', ncol=ncol,
+                   bbox_to_anchor=(0.5, legend_y), frameon=False, fontsize=8)
+    return fig
+
+
+def grid_figure(imgs, rows, row_label, legend_handles=None, bottom=0.06):
+    fig, axes = plt.subplots(2, 2, figsize=(4.4, 4.6))
+    for i, key in enumerate(rows):
+        for j, h in enumerate('LR'):
+            axes[i, j].imshow(imgs[(key, h)])
+            axes[i, j].axis('off')
+        axes[i, 0].text(-0.08, 0.5, row_label(key), transform=axes[i, 0].transAxes,
+                        rotation=90, va='center', ha='center', fontsize=9)
+    for j, h in enumerate('LR'):
+        axes[0, j].set_title(h, fontsize=9)
+    fig.subplots_adjust(wspace=0.0, hspace=0.05, bottom=bottom, top=0.9, left=0.12, right=0.98)
+    if legend_handles:
+        fig.legend(handles=legend_handles, loc='lower center', ncol=3,
+                   bbox_to_anchor=(0.58, 0.0), frameon=False, fontsize=7)
+    return fig
+
+
+# --- measures ----------------------------------------------------------------------------------
+
+def npc_network_areas(npc):
+    t = roi.roi_network_table(SUBJECTS, REF, npc)            # size in mm², individual areas
+    t = t[t['network'].isin(NPC_NETWORKS)]
+    wide = t.pivot(index='subject', columns='network', values='size')       # cm² (roi divides by 100)
+    wide.index = [int(s.removeprefix('sub-')) if isinstance(s, str) else int(s) for s in wide.index]
+    return wide[list(NPC_NETWORKS)]
+
+
+def dan_patch_areas(ref_df, top):
+    rows = []
+    for s in SUBJECTS:
+        matched = patches.match_patches(patches.subject_patches(s, REF), ref_df, method='territory')
+        rows.append(patches.patch_sizes(matched, top).rename(index=lambda _: s))
+    wide = pd.concat(rows)
+    wide['bilateral_parietal-lateral'] = wide['L_parietal-lateral'] + wide['R_parietal-lateral']
+    return wide
+
+
+def group_tests(df, measures):
+    out, terms = {}, {}
+    for m in measures:
+        sub = df[[m, 'group']].dropna()
+        stat, term = between_group_comparison(sub, m, group_names=(0, 1))
+        terms[m] = (stat, term)
+        out[m] = {'test': 't-test' if term == 't' else 'Mann-Whitney U',
+                  'statistic': float(stat.statistic), 'p': float(stat.pvalue)}
+        for g, name in [(0, 'control'), (1, 'dyscalculia')]:
+            v = sub.loc[sub['group'] == g, m]
+            out[m][name] = {'mean': float(v.mean()), 'sd': float(v.std()), 'n': int(len(v))}
+    return out, terms
+
+
+def long_for_plot(df, m):
+    d = df[[m, 'group']].dropna().copy()
+    d['group_label'] = d['group'].map(GROUP_LABELS)
+    return d
+
+
+# --- main --------------------------------------------------------------------------------------
+
+def main():
+    out = Path(config.OUT_PFM)
+    out.mkdir(parents=True, exist_ok=True)
+    set_style()
+    groups = pd.read_csv(config.GROUP_FILE).set_index('subject')['group']
+    infl, sulc = fslr_surfaces()
+    npc = surfaces.get_NPC_mask()
+    atlas = np.load(config.PFM_ROOT / 'atlases' / f'{REF}_space-fsLR_den-32k_cortex.npz')['labels']
+    cmap_net = mute_cmap(ca19_cmap())
+
+    # Fig 3: reference network map (lateral)
+    imgs = surf_pair(infl, sulc, atlas, cmap_net, 0, 12, {'L': 'lateral', 'R': 'medial'},
+                     darkness=2.0, hemi_arg=False)
+    handles = [mpatches.Patch(color=cmap_net(i), label=CA19_NAMES[i]) for i in range(1, 13)]
+    pair_figure(imgs, handles, legend_y=-0.28).savefig(out / 'fig3_reference_networks_lateral.pdf',
+                                                       bbox_inches='tight')
+
+    # Fig 3: network composition of the NPC, two example subjects
+    cmap_npc = mute_cmap(ca19_cmap(), unassigned='#D6D6D6')
+    imgs, present = {}, set()
+    for s in EXAMPLES_NPC:
+        m = np.concatenate(roi.npc_masked_network_map(s, REF, npc))
+        present |= set(np.unique(m)) - {0}
+        imgs.update({(s, h): v for h, v in surf_pair(infl, sulc, m, cmap_npc, 0, 12,
+                                                     {'L': VIEW_L, 'R': VIEW_R}).items()})
+    handles = [mpatches.Patch(color=cmap_npc(int(l)), label=CA19_NAMES[int(l)]) for l in sorted(present)]
+    grid_figure(imgs, list(EXAMPLES_NPC), lambda s: f'Example subject\n{EXAMPLES_NPC[s]}',
+                handles, bottom=0.16).savefig(out / 'fig3_npc_networks_examples.pdf', dpi=300)
+
+    # Fig 3: network areas in the NPC
+    npc_areas = npc_network_areas(npc).join(groups, how='inner')
+    npc_stats, npc_terms = group_tests(npc_areas, list(NPC_NETWORKS))
+    fig, axes = plt.subplots(1, 2, figsize=(3.6, 2.8), constrained_layout=True)
+    for ax, net in zip(axes, NPC_NETWORKS):
+        plot_group_comparison_panel(ax, long_for_plot(npc_areas, net), net, NPC_NETWORKS[net],
+                                    npc_terms[net][0], dot_size=3)
+        add_subpanel_label(ax, net, dy=1.05, fontsize=8)
+    sns.despine(fig=fig, offset=5, trim=True)
+    fig.savefig(out / 'fig3_npc_networks_group_comparison.pdf', bbox_inches='tight')
+    compact_summary_table(npc_areas, list(NPC_NETWORKS), npc_terms, group_labels=GROUP_LABELS,
+                          unit='cm²', decimals=1).to_csv(out / 'npc_networks_summary.csv')
+
+    # Fig 3: reference DAN patches (top 4 per hemisphere)
+    ref_df, patch_map = patches.reference_patches(REF)
+    top = patches.top_reference_patches(ref_df, 4)
+    names = sorted(top)
+    color_idx = {n: i + 1 for i, n in enumerate(names)}
+    num_to_name = dict(zip(ref_df['ref_patch'], ref_df['patch_num']))
+    colour_map = np.zeros(patch_map.shape)
+    for n in top:
+        colour_map[patch_map == num_to_name[n]] = color_idx[n]
+    cmap_p = mcolors.ListedColormap(PATCH_COLORS)
+    vmin, vmax = -0.5, len(names) + 0.5
+    views_p = {'L': (30, 210), 'R': (30, -30)}
+    imgs = surf_pair(infl, sulc, colour_map, cmap_p, vmin, vmax, views_p, hemi_arg=False)
+    handles = [mpatches.Patch(color=cmap_p(color_idx[n]), label=n.replace('_', ' ')) for n in names]
+    pair_figure(imgs, handles).savefig(out / 'fig3_dan_patches_reference.pdf', bbox_inches='tight')
+    green = ca19_cmap(unassigned='#D6D6D6')
+    imgs = surf_pair(infl, sulc, np.where(np.isin(patch_map, [num_to_name[n] for n in top]), DAN, 0),
+                     green, 0, 12, views_p, hemi_arg=False)
+    pair_figure(imgs).savefig(out / 'fig3_dan_patches_reference_uniformGreen.pdf', bbox_inches='tight')
+
+    # Fig 3: DAN of two example subjects (whole network)
+    imgs = {}
+    for s in EXAMPLES_NPC:
+        m = np.concatenate(patches.subject_dan_map(s, REF))
+        imgs.update({(s, h): v for h, v in surf_pair(infl, sulc, m, green, 0, 12,
+                                                     {'L': VIEW_L, 'R': VIEW_R}).items()})
+    grid_figure(imgs, list(EXAMPLES_NPC), lambda s: f'Example subject\n{EXAMPLES_NPC[s]}').savefig(
+        out / 'fig3_dan_examples.pdf', dpi=300)
+
+    # DAN patch areas, territory assignment
+    patch_areas = dan_patch_areas(ref_df, top).join(groups, how='inner')
+    patch_measures = PARIETAL + [f'{h}_{l}' for l in OTHER_LOBES for h in 'LR']
+    patch_stats, patch_terms = group_tests(patch_areas, patch_measures)
+    compact_summary_table(patch_areas, patch_measures, patch_terms, group_labels=GROUP_LABELS,
+                          unit='cm²', decimals=1).to_csv(out / 'dan_patches_summary.csv')
+
+    # Fig 3: parietal-lateral patches (L, R shared scale; bilateral)
+    fig, axes = plt.subplots(1, 3, figsize=(5.0, 2.6), constrained_layout=True)
+    lr = [long_for_plot(patch_areas, m)[m] for m in PARIETAL[:2]]
+    top_y, br_y = max(map(panel_top, lr)), max(map(panel_bracket_y, lr))
+    for ax, m in zip(axes, PARIETAL):
+        kw = {'ymax': top_y, 'bracket_y': br_y} if m != PARIETAL[2] else {}
+        plot_group_comparison_panel(ax, long_for_plot(patch_areas, m), m,
+                                    'Patch area (cm²)' if ax is axes[0] else '',
+                                    patch_terms[m][0], dot_size=3, **kw)
+        add_subpanel_label(ax, m.split('_')[0].replace('bilateral', 'L + R'), dy=1.05, fontsize=8)
+    fig.suptitle('DAN parietal-lateral patch', fontsize=9)
+    sns.despine(fig=fig, offset=5, trim=True)
+    fig.savefig(out / 'fig3_dan_parietal_patches.pdf', bbox_inches='tight')
+
+    # Supplement: the other six reference patches (hemisphere x lobe)
+    fig, axes = plt.subplots(2, 3, figsize=(5.6, 4.2), constrained_layout=True)
+    for col, lobe in enumerate(OTHER_LOBES):
+        vals = [long_for_plot(patch_areas, f'{h}_{lobe}')[f'{h}_{lobe}'] for h in 'LR']
+        top_y, br_y = max(map(panel_top, vals)), max(map(panel_bracket_y, vals))
+        for row, h in enumerate('LR'):
+            m = f'{h}_{lobe}'
+            ax = axes[row, col]
+            plot_group_comparison_panel(ax, long_for_plot(patch_areas, m), m,
+                                        'Patch area (cm²)' if col == 0 else '', patch_terms[m][0],
+                                        ymax=top_y, bracket_y=br_y, dot_size=3)
+            ax.set_xticklabels([])
+            add_subpanel_label(ax, m.replace('_', ' '), dy=1.05, fontsize=7)
+    handles = [mpatches.Patch(color=GROUP_PALETTE[g], alpha=0.5, label=g) for g in GROUP_ORDER]
+    fig.legend(handles=handles, loc='lower center', ncol=2, bbox_to_anchor=(0.5, -0.05),
+               frameon=False, fontsize=8)
+    sns.despine(fig=fig, offset=5, trim=True)
+    fig.savefig(out / 'suppfig_dan_other_patches.pdf', bbox_inches='tight')
+
+    # Fig 3: example subjects, right-hemisphere patches coloured by assigned territory
+    fig, axes = plt.subplots(1, 4, figsize=(7.25, 2.6))
+    for ax, s in zip(axes, EXAMPLES_PATCH):
+        m = patches.subject_patch_map(s, REF, ref_df, method='territory')
+        cm = np.zeros(m.shape)
+        for n in top:
+            cm[m == num_to_name[n]] = color_idx[n]
+        ax.imshow(render_surf_panel(infl['R'], sulc['R'], cm[surfaces.hemi_slice('R')],
+                                    views_p['R'], cmap_p, vmin, vmax, darkness=1.0))
+        ax.axis('off')
+        area = patch_areas.loc[s, 'R_parietal-lateral']
+        add_subpanel_label(ax, f'sub-{s:02d} ({GROUP_LABELS[groups[s]]})\n{area:.0f} cm²',
+                           dy=1.03, fontsize=7)
+    fig.savefig(out / 'fig3_dan_patches_examples.pdf', bbox_inches='tight')
+
+    # per-subject measures for Fig 4
+    subj = (npc_areas.drop(columns='group')
+            .rename(columns={'Visual2': 'npc_visual2_cm2', 'Dorsal-attention': 'npc_dan_cm2'})
+            .join(patch_areas[patch_measures].add_prefix('dan_patch_').add_suffix('_cm2'), how='outer'))
+    subj.insert(0, 'group', groups.reindex(subj.index))
+    subj.index.name = 'subject'
+    subj.to_csv(config.PFM_SUBJECT_MEASURES)
+
+    write_section('pfm_networks', __file__,
+                  {'pfm_root': str(config.PFM_ROOT), 'reference': REF, 'groups': str(config.GROUP_FILE)}, {
+        'labelling': 'plurality', 'patch_assignment': 'territory (reference patches >= 10 vertices)',
+        'reference_patches_analysed': top,
+        'npc_networks': npc_stats, 'dan_patches': patch_stats,
+    })
+
+    for name, st in {**npc_stats, **patch_stats}.items():
+        print(f"{name:28s} {st['test'][:1]} = {st['statistic']:7.2f}  p = {st['p']:.3f}  "
+              f"C {st['control']['mean']:.1f} ± {st['control']['sd']:.1f} (n={st['control']['n']})  "
+              f"D {st['dyscalculia']['mean']:.1f} ± {st['dyscalculia']['sd']:.1f} (n={st['dyscalculia']['n']})")
+    print(f'wrote {out}/ and {config.NUMBERS_FILE}')
+
+
+if __name__ == '__main__':
+    main()
