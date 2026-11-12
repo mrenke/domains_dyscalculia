@@ -1,160 +1,93 @@
-# domains_dyscalculia — plan
+# domains_dyscalculia — plan and status
 
-Goal: one repo from which every number, figure and table in the paper (main + supplement) can be reproduced, with each one traceable to exactly one script and one input file.
+Goal: every number, figure and table of the DD paper (main + supplement) reproducible from this repo, each traceable to one script and one input file. Details of finished work live in the script docstrings and the git history; this file is the overview.
 
-Draft 2026-11-03. Nothing created or pushed yet.
-
----
-
-## 1. Architecture
+## 1. Setup
 
 ```
-toolboxes (external, version-pinned in environment.yml)
-  bauer v0.4.0 (tag, commit e406694) · braincoder · GLMsingle · nilearn · neuromaps · infomap · wb_command
-        │
-separate pipeline repo (pinned by tag)
-  pfm_pattern_pipeline  → individual PFM network maps     [sciencecloud]
-        │
-domains_dyscalculia repo
-  pipelines/   cluster/cloud steps that produce derivatives (GPU / long runs)
-  analysis/    local steps that read derivatives → every paper number, figure, table
+toolboxes      bauer v0.4.0 (tag, commit e406694) · bambi · braincoder · nilearn · neuromaps · wb_command
+pfm_pattern_pipeline v0.1.0   separate repo, installable; produces the individual PFM network maps
+this repo
+  pipelines/   steps that produce derivatives (fits; cluster/cloud, long runs)
+  analysis/    reads derivatives → figures, tables, numbers.json
 ```
 
-Decisions so far:
-- **PFM stays a separate repo** (`mrenke/pfm_pattern_pipeline`). It's reusable (ASD, SMILE) and already split out. The repo pins a tag of it and imports from it. Group comparisons on the maps (NPC network areas, DAN patches) live in the paper repo, as the pipeline's own CLAUDE.md already says.
-- **No separate nPRF repo.** The paper-relevant scripts from `numrisk/fmri_analysis/encoding_model/` are copied into `pipelines/nprf/`. braincoder is the toolbox.
-- **No full copy of `dyscalculic_ddm`.** Only the code behind the fits the paper uses is extracted into `pipelines/behaviour_model/`, with credit to Gilles and a link to the full repo (which has the model sweep and diagnostics).
+- **Paths:** all in `config.py`.
+- **Outputs:** `ds-dnumrisk/paper_materials/domains_dyscalculia_v01/`, one subfolder per result section, `numbers.json` at its root. Each script owns named sections of `numbers.json` and records its script, input file(s) and repo commit. The text quotes only numbers from there.
+- **Envs, split by domain:**
+  - behaviour = `dyscalculic_ddm`: `pipelines/behaviour_model/`, `analysis/01`, `02`, `05`
+  - neural = `numrefields`: `pipelines/nprf/`, `analysis/03`, `04`; has `pfm_pattern_pipeline` installed (editable)
 
-## 2. Proposed layout
+## 2. Paper items → scripts
 
-```
-domains_dyscalculia/
-├── README.md                 what the paper is, how to reproduce, data access
-├── RESULTS_MAP.md            every paper number/figure/table → script → input file
-├── environment.yml           pinned: bauer @ v0.4.0, braincoder, pfm_pattern_pipeline @ vX
-├── config.py                 data/derivative paths, one place
-├── pipelines/                runs on cluster/cloud, produces derivatives
-│   ├── behaviour_model/
-│   │   ├── fit_probit.py     ✅ probit model 2 (bambi 0.9.2 / PyMC 4.3.0), from numrisk probit_model1.ipynb
-│   │   │                     → probit_model-2_trace.netcdf (paper trace: 2024-05-16, no seed; not refit yet)
-│   │   ├── fit_bauer.py      ✅ the 3 bauer fits the paper uses (rdm_max, choice_pm, ddm_full), extracted
-│   │   │                     from dyscalculic_ddm/fit_ddm.py + production flags; builds checked against the traces
-│   │   ├── simulate_refit.py Supp Fig 5 parametric bootstrap (from recover_bootstrap.py)
-│   │   └── run_fit.sh        SLURM wrapper
-│   ├── nprf/
-│   │   ├── fit_glm.py        GLMsingle single-trial betas (from glm_denoise/)
-│   │   ├── fić_nprf_cv.py
-│   │   ├── decode_cv.py      (from decode_select_voxels_cv.py)
-│   │   └── submit_*.sh
-│   └── pfm/
-│       └── README.md         how pfm_pattern_pipeline was run for this dataset (tag, config, commands)
-├── analysis/                 runs locally from derivatives
-│   ├── 01_behaviour_raw_probit.py     ✅ Fig 1B, raw group tests, probit interactions, subject-level raw + probit
-│   ├── 02_behaviour_pmc.py            ✅ Fig 1E, Supp Table 1, Supp Figs 1–2, Supp Note 1 numbers (Supp Figs 4–5 still open)
-│   ├── behaviour_data.py, correlations.py, paper_numbers.py, plotting.py   shared helpers
-│   ├── notebooks/                     copied figure notebooks, until converted to scripts
-│   ├── 03_nprf.py                     Fig 2, Supp Table 2, decoding precision
-│   ├── 04_pfm_networks.py             Fig 3, Supp Tables 3–4
-│   ├── 05_brain_behaviour.py          Fig 4, Williams tests, Supp Note 4
-│   ├── 06_participants.py             Table 1
-│   └── 07_power_sensitivity.py        Methods sensitivity analysis
-```
-
-Outputs (figures, tables, `numbers.json`) don't live in the repo: they go to `config.OUTPUT_DIR` = `ds-dnumrisk/paper_materials/domains_dyscalculia_v01/`, one subfolder per result section (`behaviour/`, `brain_behaviour/`, …). Each script owns named sections of `numbers.json`, each recording its script and input file(s).
-
-`numbers.json` is the safeguard against the two-fits problem we just found. The text quotes only what is in it, and a small check script compares it against a text export of the manuscript.
-
-## 3. Behavioural model — which fits the paper actually uses
-
-From Gilles's `notes/data/overview.json` and `collect_overview.py` (trace labels on `sciencecluster:/shares/zne.uzh/gdehol/dyscalculic_ddm/`):
-
-| Paper item | Model | Trace label | Group term on |
-|---|---|---|---|
-| Main PMC-RDM results, Fig 1E, Supp Table 1 | RDM, full drift | `rdm_max_cont_hn` | all 6 (perc., mem., a, t₀, w₀, w_s) |
-| Choice-only PMC (Supp Note 3) | choice | `choice_pm_hn` | perc., mem. |
-| Supp Fig 4 (RDM vs DDM, LOO Δelpd 738) | RDM + DDM | `rdm_full_cont_hn`, `ddm_full_cont_hn` | 4 params each |
-| Supp Fig 5 (choice-only refit simulation) | sim from RDM full drift, refit choice | `recover_boot/` | — |
-
-To decide:
-- [x] Decided 2026-11-11: `rdm_full_cont_hn` is dropped from the paper; Supp Fig 4 compares `rdm_max` to `ddm_full_cont_hn` (legend: DDM group term on 4 parameters, it has no w₀/w_s). Was: Supp Fig 4 compares the 4-parameter RDM (`rdm_full`) to the DDM. If the paper reports `rdm_max` everywhere, either refit the DDM with the same 6-parameter group structure or state in the legend that the comparison uses the 4-parameter versions. (`rdm_max` elpd −8770.8 vs `rdm_full` −8769.0, so the Δ to the DDM barely changes: ~736 vs 738.)
-- [ ] Check the Supp Fig 5 refit target. `recover_bootstrap.py` refits `choice_group`; the paper's real-data choice-only estimate (−0.19) matches `choice` = `choice_pm_hn`. Confirm with Gilles that these are the same specification.
-- [ ] **Switch to `rdm_max_cont_hn` everywhere (open task).** Checked 2026-11-10: subject-level parameters (Fig 4, behaviour matrices) currently come from `rdm_full_cont_hn` (`phenotype/magjudge_bauerV4-rdm_full_cont_hn_sds.csv`, written by `numrisk/behavior_magjudge/magjudge_bauerV4_subwise_params.ipynb` with `model_label` set by hand), and Fig 1D + matrix `w_0` read `model-rdm_full_cont_hn_trace.nc`. Steps:
-  1. ✅ 2026-11-11 `analysis/02_behaviour_pmc.py` (trace copied to `ds-dnumrisk/derivatives/cogmodels_magjudge/`). Writes Supp Table 1, Fig 1E, `pmc_rdm_subject_params.csv` (columns `<param>_<scale>`, posterior mean of transformed draws, own-group level) and the `behaviour_pmc` section of `numbers.json`. Reproduces w₀ 0.312 [0.266, 0.361] vs 0.398 [0.345, 0.458], diff 0.086 [0.016, 0.159]; p_bayes is exactly 0.0085 (34/4000 draws), so rounding decides 0.008 vs 0.009. Original plan: small script (in `analysis/02_behaviour_pmc.py` or a helper) that takes the trace path as an argument and writes the subject-level parameters, all on one documented scale (today the CSV softplus-transforms the noise SDs but leaves `a`, `t0` raw, and `w_0` isn't exported). Replaces the hand-set notebook and the `measures_registry` lookup.
-     Extended the same day: also the choice-only PMC group table (`choice_pm_hn`, reproduces Supp Note 1), subject-level raw / probit / choice-only measures (`task_subject_measures.csv`; probit computed from `probit_model-2_trace.netcdf`, matches the old CSV), Supp Fig 1 (task-measure matrix) and Supp Fig 2 (cognitive × PMC-RDM). numbers.json sections: `pmc_rdm_group`, `pmc_choice_group`, `supp_fig1_task_correlations`, `supp_fig2_cognitive_correlations`. Validation: with the old `rdm_full` inputs the matrix code reproduces every correlation in the submitted Supp Note 1 (p(FDR) for perceptual ~ a: 0.081 vs 0.082 in the text).
-  2. ✅ Fig 1E and Supp Figs 1–2 regenerated from `rdm_max`. Fig 4 notebook switched to the new CSV (`analysis/notebooks/fig4_behaviour_neural.ipynb`) but its neural inputs are still interim, so not run into the output folder yet.
-  3. Write the numbers to the numbers file. Supp Table 1 group-level values are already computed. Correlations should shift only slightly (subject-level estimates of the two fits are nearly identical) but must be updated in the paper too, e.g. perceptual noise ~ nPRF R² (ρ = −0.42).
-- [ ] Ask Gilles to tag the `dyscalculic_ddm` commit the traces came from, so the extracted code can cite it.
-
-Extraction scope for `fit_bauer.py`: the `RaceMagnitudeComparisonRegressionModel` class and the `build_model` path for these 4 specs, the fitting recipe (`rt ≥ 0.20 s`, `p_outlier = 0.05`, `w_d ≡ 1`, `fit_v_scale=False`, HalfNormal group SDs, numpyro 4×(2000 tune + 1000 draws)). Probably about 150 of the 300 lines in `fit_ddm.py`.
-
-## 4. nPRF — status needs checking before extraction
-
-`numrisk/fmri_analysis/encoding_model/OVERVIEW.md` (status 2026-08-04) says:
-- the encoding fits (`encoding_model.cv.denoise`) and decoding (`decoded_pdfs_stim1…`) date from Aug/Nov 2024, but the GLM betas they read were **rerun and overwritten on 2025-03-27**. The current fits therefore can't be regenerated from the current betas.
-- the checked-in `submit_nprf_cv.sh` / `submit_decode_vselect.sh` point at **stim2**, the paper uses stim1.
-
-To decide:
-- [ ] Which derivative do the paper's R² numbers come from? The paper reports surface (fsaverage5) R² and a native-T1 robustness check. Find the notebook that produced Fig 2 / `nPRF_R2_group_summary_stats.csv`.
-- [ ] Either rerun steps 2–3 on the current GLM betas (numbers may shift slightly) or recover the 2024 GLM betas. For a reproducible repo, rerunning is the clean option.
-
-## 5a. Figure notebooks from `parietal_patterns/prep_results/` (decided 2026-11-10)
-
-Final notebooks only: `paperDD_behavFig1`, `paperDD_neuralFig1_v2` (not v1), `paperDD_neuralFig2`, `paperDD_combFig1`, plus `plotting.py`. Copied here and named by paper item; originals stay in `parietal_patterns` as history. Converting to scripts that write the numbers file comes later.
-
-Decisions:
-1. **Helpers:** stats (`between_group_comparison`, `compact_summary_table`, `sig_stars`), NPC mask, surfaces and DAN patches come from a tagged `pfm_pattern_pipeline.analysis` (it has the territory matching). `plotting.py` is copied here. `parietal_patterns.utils` and `pfm/utils_01.py` are not imported.
-2. **numrisk:** no dependency on `measures_registry`. Bring in only what's needed (`behavior_magjudge.utils.get_data`, a small loader for the cognitive measures) with paths from `config.py`.
-3. **Per-subject files:** each figure script writes its per-subject measures; Fig 4 reads those, never old `phenotype/` CSVs. This removes these unclear inputs: `nPRF_r2area.csv` (writer not found, probably fsaverage5), `netsPFM_indArea_NPC.csv` (2026-05-20, older than the `ca19magjudgeDDnr` files, writer commented out), `netsPFM_DANpatches_refAtlas-ca19magjudgeDDnr.csv` (nearest-centroid), `decoding_r.csv` (2024-08, writer commented out).
-4. **Fit:** `rdm_max_cont_hn`, see §3 (open task).
-
-Dependencies as found:
-
-| Notebook | Runs on | Imports | Input files | Writes to |
-|---|---|---|---|---|
-| behavFig1 (Fig 1B, 1D, magjudge + cognitive×PMC-RDM matrices) | Mac | plotting, `utils.statistics.sig_stars`, numrisk `get_data`, `measures_registry` | BIDS magjudge events, `subjects_recruit_scan_scanned-final.csv`, `probit_model-2_trace.netcdf`, `model-rdm_full_cont_hn_trace.nc`, `magjudge_raw_correct_rt.csv`, everything `load_all()` reads | Desktop + Obsidian |
-| neuralFig1_v2 (Fig 2, nPRF) | VM | plotting, `utils.statistics`, `utils.surfaces.get_NPC_mask`; neuromaps; `wb_command` + HCPpipelines `resample_fsaverage` | `encoding_model.denoise` R² (fsaverage → fsLR32k, fsaverage5 check, native T1w check), NPC surface + `ips_masks` volume masks, PFM vertex areas, `/mnt_03/.../group_assignment.csv` | `paper_materials/` directly |
-| neuralFig2 (Fig 3, PFM) | VM | `pfm/config.ATLAS_NETWORK_NAMES`, `pfm/utils_01`, plotting, `utils.statistics`, `utils.surfaces` | `pfm_fslr/atlases/ca19magjudgeDDnr…npz`, per-subject `consensus_ref-ca19magjudgeDDnr_communities.npz`, `cm_meta.npz`, vertex areas, neuromaps fsLR, `BIDS_ROOT_LARGE/group_assignment.csv` | `paper_materials/` directly |
-| combFig1 (Fig 4, Williams) | Mac | plotting, `sig_stars`, `measures_registry` | bauerV4 `rdm_full` CSV, cognitive CSVs, `decoding_r`, `nPRF_r2area`, `netsPFM_indArea_NPC`, `netsPFM_DANpatches_refAtlas-…` | Desktop + Obsidian |
-
-Status 2026-11-11: behavFig1 → `analysis/02_behaviour_pmc.py` (Fig 1E, Supp Figs 1–2) + `analysis/01_behaviour_raw_probit.py` (Fig 1B). combFig1 → `analysis/notebooks/fig4_behaviour_neural.ipynb` (behaviour from the repo, neural inputs interim via `config.INTERIM_NEURAL_FILES`, `L_frontal-lateral` dropped). All run in the `dyscalculic_ddm` env (Fig 4 notebook: run its cells as plain Python or in Jupyter -- under nbconvert the kernel hung at 100% CPU, cause unknown); pingouin replaced by `analysis/correlations.py` (identical to 1e-15).
-
-Also to fix when porting:
-- [ ] neuralFig2: switch from nearest-centroid to territory matching; drop the `L_frontal-lateral` panel (`topStats`) and column (combFig1 matrix); save per-subject NPC network areas and patch sizes.
-- [ ] Subject sets: nPRF excludes sub-03 (n = 65); neuralFig2 uses all 66 (the comment about excluding sub-05 doesn't match the code); combFig1 uses all available cases per pair. Write the rule in one place.
-- [ ] One `group_assignment.csv` (the notebooks read two different copies).
-- [ ] Commit `paperDD_neuralFig1_v2.ipynb` + `plotting.py` changes in `parietal_patterns`, and `paperDD_labelling_sensitivity.py` in `pfm_pattern_pipeline`, then tag `pfm_pattern_pipeline`.
-- [ ] Tables only displayed in the notebooks (behaviour matrix results, cognitive×PMC-RDM, fsaverage5 ρ, native-T1w stats) must be saved.
-
-## 5. Inventory — where the paper's analyses live now
-
-| Paper item | Current location | Notes |
+| Paper item | Script | Status |
 |---|---|---|
-| Behaviour model fits | `ruffgroup/dyscalculic_ddm` + cluster traces | see §3 |
-| Old bauer models, probit | `numrisk/numrisk/behavior_magjudge/` (`probit_model1.ipynb`, `utils_02.py`) | README there is out of date ("symbolic" task) |
-| nPRF fit / decode | `numrisk/numrisk/fmri_analysis/encoding_model/` | see §4 |
-| nPRF group stats, Fig 2 | `parietal_patterns/prep_results/paperDD_neuralFig1_v2.ipynb` (sciencecloud) | fsLR 32k; see §5a |
-| PFM maps | `pfm_pattern_pipeline` | config `config_dnumrisk.py`, reference `ca19magjudgeDDnr` |
-| NPC networks, DAN patches, Fig 3 | `parietal_patterns/nets_PFM/npc_net_ana.ipynb`, `prep_results/paperDD_neuralFig2.ipynb` | |
-| Fig 4, Williams tests, LOO, power | `prep_results/paperDD_combFig1.ipynb`, `paperDD_results_robustness.ipynb` | |
-| Table 1 | `~/Desktop/DNumRisk/paper/Table1_participant_characteristics.csv` | find script |
+| Fig 1B, raw group tests, probit interactions | `analysis/01_behaviour_raw_probit.py` | ✅ |
+| Fig 1E, Supp Table 1, Supp Figs 1–2, Supp Note 1 (correlations, t₀/w₀/w_s, choice-only PMC) | `analysis/02_behaviour_pmc.py` | ✅ from `rdm_max_cont_hn` |
+| Supp Note 1: missed deadlines (2.2% vs 1.3%, U = 679, p = .04 **one-sided**) | `analysis/01_behaviour_raw_probit.py` | ✅ (first in Gilles's `w0_vs_missing.py`) |
+| Supp Fig 4: RDM vs DDM, RT by overall magnitude (PPC) + LOO | `analysis/supplement/supp_fig4_rdm_vs_ddm.py` | ✅ Δelpd 736.3 (se 49.3) for `rdm_max` vs `ddm_full` (text: 738, from `rdm_full`) |
+| Supp Fig 5: choice-only refit simulation | `pipelines/behaviour_model/simulate_refit.py` | open: source of the paper's numbers (1,000 datasets, 82% / 99.5%) unknown. Gilles's notes call the existing `recover_boot/` reps obsolete (old recipe) and RDM recovery not yet done |
+| Fig 2, Supp Table 2 (nPRF R², fsLR 32k + robustness checks) | `analysis/03_nprf.py` | **next**, from `paperDD_neuralFig1_v2` |
+| Decoding precision (nPRF r) | `analysis/03_nprf.py` | open: `decoding_r.csv` (2024) has no writer; find the code |
+| Fig 3, Supp Tables 3–4 (NPC networks, DAN patches) | `analysis/04_pfm_networks.py` | open, from `paperDD_neuralFig2`, territory matching |
+| Supp Note: PFM labelling sensitivity (Jaccard) | `pfm_pattern_pipeline/projects/dnumrisk/paperDD_labelling_sensitivity.py` | numbers exist there; decide whether to bring here |
+| Fig 4, Williams tests, Supp Note 4 | `analysis/05_brain_behaviour.py` | interim: `analysis/notebooks/fig4_behaviour_neural.ipynb` (neural inputs still old CSVs) |
+| Table 1 (participants) | `analysis/06_participants.py` | open: find the script |
+| Methods: sensitivity / power analysis | `analysis/07_power_sensitivity.py` | open, from `paperDD_results_robustness.ipynb` |
 
-## 6. Data sharing (open question)
+Fits (`pipelines/behaviour_model/`, not rerun; the traces in use are the originals):
+
+- `fit_bauer.py`: `rdm_max_cont_hn`, `choice_pm_hn`, `ddm_full_cont_hn`, extracted from `ruffgroup/dyscalculic_ddm`.
+- `fit_probit.py`: probit model 2, bambi.
+- `pipelines/nprf/` (GLMsingle betas, nPRF fit, decoding) is still to be copied from `numrisk/fmri_analysis/encoding_model/`, as documentation of the code that was run.
+
+## 3. Decisions
+
+- **2026-11-03 Repos.** PFM stays a separate repo (pinned tag). nPRF code is copied into `pipelines/nprf/` (no separate repo). From `dyscalculic_ddm`, only the fits the paper uses are extracted, crediting Gilles.
+- **2026-11-10 Notebooks.** Only the final notebooks (behavFig1, neuralFig1_v2, neuralFig2, combFig1) are ported. Originals stay in `parietal_patterns` as history. Helpers come from `pfm_pattern_pipeline.analysis`, `plotting.py` is copied here, and nothing comes from numrisk's `measures_registry`. Fig 4 reads the per-subject files written by the earlier scripts, never old `phenotype/` CSVs.
+- **2026-11-10 PFM labelling.** Main text: plurality labelling (ref `ca19magjudgeDDnr`) with territory DAN patch assignment; L frontal-lateral finding removed. Supplement: Jaccard one-to-one and per community.
+- **2026-11-11 Behavioural fit.** All PMC-RDM numbers come from `rdm_max_cont_hn`. `rdm_full_cont_hn` is dropped; Supp Fig 4 compares `rdm_max` with `ddm_full` (legend: the DDM has a group term on 4 parameters and no w₀/w_s). Fig 1E shows perceptual noise, memory noise and a; w₀ is reported only in Supp Note 1.
+- **2026-11-11 nPRF.** Keep the 2024 fits and decoding as derivatives, no rerun (the GLM procedure changed little).
+- **2026-11-11 Envs.** One env per domain (behaviour / neural), shared by pipeline and analysis scripts.
+
+## 4. Open points
+
+- [ ] **Gilles** (not covered by his notes, checked 2026-11-12): (a) which run produced Supp Fig 5 (1,000 datasets, 82% / 99.5%), with which recipe, and is its refit target `choice_group` the same specification as `choice_pm_hn`? His `CONCLUSIONS.md` calls the old `recover_boot/` reps obsolete. (b) Tag the `dyscalculic_ddm` commit the traces came from.
+- [ ] **Text updates from `rdm_max`:** perceptual ~ memory noise ρ 0.43 → 0.48; new w₀ ~ RT ρ = −0.67; w_s p_bayes 0.094 (text says 0.095); w₀ p_bayes is exactly 0.0085, so the text's 0.009 needs half-up rounding.
+- [ ] **Subject sets:** nPRF n = 65 (sub-03 excluded), PFM n = 66 (the comment about excluding sub-05 doesn't match the code). Write the rule in one place in `config.py`.
+- [ ] **`envs/behaviour.yml`, `envs/neural.yml`:** export from the two conda envs, pinning `pfm_pattern_pipeline @ v0.1.0` (after pushing its tag).
+- [ ] **Methods drafts:** keep them in `manuscript/` here, or only in the Google Doc? PFM draft: `pfm_pattern_pipeline/projects/dnumrisk/PFM_methods_dnumrisk.md`.
+- [ ] **`parietal_patterns` history:** commit `paperDD_neuralFig1_v2.ipynb` and the `plotting.py` changes so the originals are in git.
+- [ ] **Fig 4 notebook:** under `nbconvert` the kernel hung at 100% CPU (cause unknown); its cells run fine as plain Python. Moot once it becomes `05_brain_behaviour.py`.
+- [ ] **Final check:** compare `numbers.json` against a text export of the manuscript, then write `RESULTS_MAP.md`.
+
+## 5. Where the originals live (for the parts not yet ported)
+
+Gilles's cluster files (readable with the `sciencecluster` SSH entry):
+
+- **All traces:** `/shares/zne.uzh/gdehol/dyscalculic_ddm/model-<label>_trace.nc`, including `ddm_full_cont_hn` (393 MB).
+- **His home directory, tidied on 2026-11-03:** the ad-hoc scripts are in `/shares/zne.uzh/gdehol/home_tidy_20261103/moved/` (`w0_vs_missing.py`, `loo_compare.py`, `subject_hdi*.py`, …).
+- **The `recover_boot/` simulation runs:** in his `~/git/dyscalculic_ddm/results/`, which isn't readable for us.
+
+| Paper item | Original |
+|---|---|
+| Fig 2 (nPRF) | `parietal_patterns/prep_results/paperDD_neuralFig1_v2.ipynb` (VM; untracked there) |
+| nPRF fit / decoding | `numrisk/numrisk/fmri_analysis/encoding_model/` (its `OVERVIEW.md`; the checked-in submit scripts point at stim2, the paper uses stim1) |
+| Fig 3 (PFM) | `parietal_patterns/prep_results/paperDD_neuralFig2.ipynb` (nearest-centroid → switch to territory) |
+| Fig 4 robustness, power | `parietal_patterns/prep_results/paperDD_results_robustness.ipynb` |
+| Table 1 | `~/Desktop/DNumRisk/paper/Table1_participant_characteristics.csv` (Mac), script unknown |
+| Supp Fig 5 simulation | `dyscalculic_ddm/recover_bootstrap.py`, `aggregate_recovery.py` |
+
+## 6. Data sharing (open)
 
 What can be published decides where "reproduce" starts:
-- **Derivatives only** (traces of the 4 fits ≈ 1.2 GB, PFM label maps, nPRF R² maps, subject-level measures) on OSF/Zenodo. `analysis/` then runs end to end for anyone, and `pipelines/` is documented but needs restricted data.
-- **Raw BIDS** as well (ethics/consent permitting): full reproduction from scratch.
 
-## 7. Order of work (suggestion)
+- **Derivatives only** (fit traces, PFM label maps, nPRF R² maps, subject-level measures) on OSF/Zenodo. `analysis/` then runs end to end for anyone; `pipelines/` is documented but needs the restricted data.
+- **Raw BIDS as well** (ethics/consent permitting): full reproduction from scratch.
 
-1. Settle §3 and §4 open points (Gilles; nPRF provenance).
-2. Make `pfm_pattern_pipeline` importable (`pyproject.toml`, importable module names next to the numbered scripts) and tag it.
-3. Create the paper repo (private), `analysis/` first. Port the `prep_results` notebooks to scripts that write `numbers.json`.
-4. Extract `pipelines/behaviour_model/` and `pipelines/nprf/`.
-5. Fill `RESULTS_MAP.md`, then check the manuscript against `numbers.json`.
+## 7. At acceptance
 
-## 8. At acceptance
-
-- [ ] Optionally rename the repo to include author + year (e.g. `domains_dyscalculia_Renkert2027`, cf. `MidnightScanClub/MSC_Gratton2018_Codebase`). GitHub redirects old URLs. Do this **before** the Zenodo release.
-- [ ] Trim or move out internal notes (`PLAN.md`, `CLAUDE.md`), add `RESULTS_MAP.md` and a license, switch to public.
+- [ ] Optionally rename the repo to include author + year (e.g. `domains_dyscalculia_Renkert2027`, cf. `MidnightScanClub/MSC_Gratton2018_Codebase`), **before** the Zenodo release. GitHub redirects old URLs.
+- [ ] Trim or move out the internal notes (`PLAN.md`, `CLAUDE.md`), add `RESULTS_MAP.md` and a license, make the repo public.
 - [ ] Connect to Zenodo, make a release, add the code DOI to the README and to the paper's Code availability statement.
 - [ ] Update the README citation to the journal version.

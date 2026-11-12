@@ -6,11 +6,11 @@ Read `PLAN.md` first. It has the architecture, the inventory of where analyses l
 
 ## Architecture (short)
 - `pipelines/` — cluster/cloud steps producing derivatives: extracted PMC-RDM model code (from `ruffgroup/dyscalculic_ddm`, bauer **v0.4.0** tag only), nPRF fit/decode (from `numrisk/fmri_analysis/encoding_model/`).
-- `analysis/` — local, reads derivatives only, writes figures, tables and the one numbers file into the versioned output folder (`config.OUTPUT_DIR`, `numbers.json` at its root). Each script owns one section of `numbers.json` (`analysis/paper_numbers.write_section`), recording its script and input file. Run with the `dyscalculic_ddm` conda env (bauer v0.4.0 tag, arviz 0.23).
+- `analysis/` — local, reads derivatives only, writes figures, tables and the one numbers file into the versioned output folder (`config.OUTPUT_DIR`, `numbers.json` at its root). Each script owns one section of `numbers.json` (`analysis/paper_numbers.write_section`), recording its script and input file. Two conda envs, split by domain (each script's docstring names its env): **behaviour** = `dyscalculic_ddm` (bauer v0.4.0 tag, arviz 0.23) for `pipelines/behaviour_model/` and `analysis/01`, `02`, `05`; **neural** = `numrefields` (nibabel, nilearn, neuromaps, `pfm_pattern_pipeline` v0.1.0 installed editable) for `pipelines/nprf/` and `analysis/03`, `04`. Import PFM helpers as `from pfm_pattern_pipeline.analysis import ...`, never via `sys.path` (its `config` would clash with ours).
 - PFM maps come from the separate repo `mrenke/pfm_pattern_pipeline` (pinned tag). Group comparisons on the maps live here.
 
 ## Rules
-- **Behavioural fit, target vs. current state.** Target: all PMC-RDM numbers (group-level and subject-level) come from the full-drift fit `rdm_max_cont_hn` (group term on all 6 params). Current state: the existing notebooks (behavFig1, combFig1) and the subject-level CSV (`phenotype/magjudge_bauerV4-rdm_full_cont_hn_sds.csv`, via numrisk `measures_registry` key `v4_rdm`) use `rdm_full_cont_hn`; only the w₀ group effect in v1 came from `rdm_max`. Switching is in progress: `analysis/02_behaviour_pmc.py` now writes Supp Table 1, Fig 1E and the subject-level CSV (`config.PMC_RDM_SUBJECT_PARAMS`) from `rdm_max`. Fig 4 / Supp Figs 1–2 / Supp Note 1 must read that CSV once ported. Never mix the two fits in one output.
+- **Behavioural fit:** every PMC-RDM number comes from `rdm_max_cont_hn` (group term on all 6 params): group level from the trace, subject level from `config.PMC_RDM_SUBJECT_PARAMS` (written by `analysis/02_behaviour_pmc.py`). Never use `rdm_full_cont_hn` or numrisk's `measures_registry` / `phenotype/magjudge_bauerV4-*` CSVs, and never mix fits in one output.
 - **DAN patches:** plurality labelling (ref `ca19magjudgeDDnr`) + **territory** patch assignment (`pfm_pattern_pipeline` `analysis.patches.match_patches(method='territory')`). Nearest-centroid is retired; L frontal-lateral finding removed from the main text.
 - The task is **non-symbolic** magnitude comparison ("coin clouds"). Some older READMEs wrongly say symbolic.
 - No data, traces or derivatives in git (see `.gitignore`). Paths go in one `config.py`.
@@ -18,6 +18,6 @@ Read `PLAN.md` first. It has the architecture, the inventory of where analyses l
 - Outputs (figures, tables, the one numbers file) go to a fresh versioned folder under `/mnt_AdaBD_largefiles/Data/SMILE_Data/DNumRisk/ds-dnumrisk/paper_materials/`, written only by this repo. Never write into the existing `paper_materials/` files (submitted version, old `caNets_DDnr` names).
 
 ## Where things are
-- Traces: `sciencecluster:/shares/zne.uzh/gdehol/dyscalculic_ddm/` (local copies in `~/data/ds-dnumrisk/derivatives/cogmodels_magjudge/`).
+- Traces: originals on `sciencecluster:/shares/zne.uzh/gdehol/dyscalculic_ddm/`; the ones this repo reads are set in `config.py` (VM: `ds-dnumrisk/derivatives/cogmodels_magjudge/` on the AdaBD share and on `/mnt_03`).
 - PFM / nPRF derivatives and the current analysis notebooks (`parietal_patterns/prep_results/`): sciencecloud VM.
 - Paper revision (text lives in a Google Doc): `~/Desktop/DNumRisk/paper_submission/REVISION_v2.md`.

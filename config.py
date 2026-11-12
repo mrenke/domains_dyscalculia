@@ -32,6 +32,9 @@ COGMODELS_DIR = DNUMRISK_ROOT / 'derivatives' / 'cogmodels_magjudge'
 PMC_RDM_TRACE = COGMODELS_DIR / 'model-rdm_max_cont_hn_trace.nc'
 # Choice-only PMC (Supp Note 1, "Choice-only PMC"); group term on the two noise SDs.
 PMC_CHOICE_TRACE = BIDS_RAW / 'derivatives' / 'cogmodels_magjudge' / 'model-choice_pm_hn_trace.nc'
+# DDM, group term on 4 parameters: LOO / PPC comparison with the RDM (Supp Fig 4).
+# Copied from sciencecluster:/shares/zne.uzh/gdehol/dyscalculic_ddm/ on 2026-11-12.
+DDM_TRACE = COGMODELS_DIR / 'model-ddm_full_cont_hn_trace.nc'
 # Probit model 2 (bambi): chose_n2 ~ x + x*n1*group + (x*n1|subject)
 PROBIT_TRACE = COGMODELS_DIR / 'probit_model-2_trace.netcdf'   # copied from the Mac 2026-11-11
 

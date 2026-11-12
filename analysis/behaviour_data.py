@@ -64,6 +64,27 @@ def load_trials(bids=None, session=1, runs=range(1, 7)):
     return df
 
 
+def missed_responses(bids=None, session=1, runs=range(1, 7)):
+    """Per subject: trials presented (n1/n2 shown), trials without a response (missed the
+    deadline), and the percentage missed. Counted from the events, not assumed (180 each)."""
+    bids = Path(bids or config.BIDS_RAW)
+    groups = load_groups()
+    rows = []
+    for sub in groups.index:
+        n = missed = 0
+        for run in runs:
+            fn = bids / f'sub-{sub:02d}' / f'ses-{session}' / 'func' / \
+                f'sub-{sub:02d}_ses-{session}_task-magjudge_run-{run}_events.tsv'
+            if fn.exists():
+                d = _clean_run(pd.read_csv(fn, sep='\t')).dropna(subset=['n1', 'n2'])
+                n += len(d)
+                missed += int(d['choice'].isna().sum())
+        rows.append({'subject': sub, 'n_trials': n, 'n_missed': missed})
+    df = pd.DataFrame(rows).set_index('subject')
+    df['pct_missed'] = 100 * df['n_missed'] / df['n_trials']
+    return df
+
+
 def raw_performance(trials):
     """Subject means of accuracy and RT (as numrisk paper_dnumrisk_01.ipynb, cell 4)."""
     return (trials.groupby('subject')[['correct', 'rt']].mean()

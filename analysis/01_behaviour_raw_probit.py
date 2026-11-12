@@ -10,15 +10,19 @@ pipelines/behaviour_model/fit_probit.py).
 
 Outputs (config.OUT_BEHAVIOUR):
   fig1B_raw_behaviour_probit.pdf    Fig 1B
-  raw_probit_subject_measures.csv   accuracy, rt, gamma, intercept, n1_slope per subject
+  raw_probit_subject_measures.csv   accuracy, rt, missed responses, gamma, intercept, n1_slope
+                                    per subject
                                     (read by 02_behaviour_pmc.py for Supp Fig 1)
 and section 'fig1B_raw_behaviour_probit' of config.NUMBERS_FILE.
 
 Converted from parietal_patterns/prep_results/paperDD_behavFig1.ipynb (panel B).
 
 Group tests are one-sided by design: the a-priori hypothesis is that dyscalculic
-participants are less accurate and slower (ALTERNATIVE, phrased for control vs
-dyscalculia). Test choice as in numrisk paper_dnumrisk_01.ipynb: t-test if the pooled
+participants are less accurate, slower, and miss the response deadline more often
+(ALTERNATIVE, phrased for control vs dyscalculia). Missed responses (Supp Note 1) are
+counted from the events; the text quotes U with the dyscalculia group first
+(U_dyscalculia_first = n_control * n_dyscalculia - U), first computed by Gilles in
+w0_vs_missing.py (2026-08-17). Test choice as in numrisk paper_dnumrisk_01.ipynb: t-test if the pooled
 measure passes normaltest at alpha = .05, else Mann-Whitney U. Don't drop `alternative=`:
 two-sided moves RT from p = .026 to .051.
 Probit p_bayes = min(P(beta < 0), P(beta > 0)) of the group-interaction coefficient.
@@ -36,13 +40,14 @@ from scipy.stats import mannwhitneyu, normaltest, ttest_ind
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE.parent), str(HERE)]
 import config  # noqa: E402
-from behaviour_data import GROUP_LABELS, load_trials, raw_performance, probit_subject_params  # noqa: E402
+from behaviour_data import (GROUP_LABELS, load_trials, raw_performance,  # noqa: E402
+                            missed_responses, probit_subject_params)
 from paper_numbers import write_section  # noqa: E402
 from plotting import (set_style, format_pvalue, plot_group_comparison_panel,  # noqa: E402
                       GROUP_ORDER, GROUP_PALETTE)
 
 ALPHA = 0.05
-ALTERNATIVE = {'accuracy': 'greater', 'rt': 'less'}   # control vs dyscalculia
+ALTERNATIVE = {'accuracy': 'greater', 'rt': 'less', 'pct_missed': 'less'}   # control vs dyscalculia
 PROBIT_TERMS = {'x:group': 'slope x group', 'n1:group': 'range x group'}
 N_BOOT = 1000   # bootstrap reps for the logistic-fit CI band (display only)
 
@@ -53,7 +58,9 @@ def group_test(subj, measure):
     normal = normaltest(subj[measure].dropna()).pvalue > ALPHA
     test = ttest_ind if normal else mannwhitneyu
     res = test(ctrl, dys, alternative=ALTERNATIVE[measure])
-    return res, {
+    extra = ({'U_dyscalculia_first': float(len(ctrl) * len(dys) - res.statistic)}
+             if test is mannwhitneyu else {})
+    return res, {**extra,
         'test': 't-test' if normal else 'Mann-Whitney U', 'alternative': ALTERNATIVE[measure],
         'statistic': float(res.statistic), 'p': float(res.pvalue),
         'control': {'mean': float(ctrl.mean()), 'sd': float(ctrl.std()), 'n': int(len(ctrl))},
@@ -130,7 +137,8 @@ def main():
 
     post = az.from_netcdf(config.PROBIT_TRACE).posterior
     groups = trials.groupby('subject')['group'].first()
-    subj = raw_performance(trials).join(probit_subject_params(post, groups, trials['n1'].unique()))
+    subj = (raw_performance(trials).join(missed_responses())
+            .join(probit_subject_params(post, groups, trials['n1'].unique())))
     subj.insert(0, 'group', groups)
     subj.insert(1, 'group_label', groups.map(GROUP_LABELS))
     subj.to_csv(config.RAW_PROBIT_SUBJECT)
