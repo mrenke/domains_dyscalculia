@@ -61,6 +61,7 @@ NUMBERS_FILE = OUTPUT_DIR / 'numbers.json'
 OUT_BEHAVIOUR = OUTPUT_DIR / 'behaviour'
 OUT_NPRF = OUTPUT_DIR / 'nprf'
 OUT_PFM = OUTPUT_DIR / 'pfm'
+OUT_NPRF_PFM = OUTPUT_DIR / 'nprf_pfm'
 OUT_BRAIN_BEHAVIOUR = OUTPUT_DIR / 'brain_behaviour'
 
 # subject-level raw accuracy / RT and probit estimates, written by analysis/01_behaviour_raw_probit.py
