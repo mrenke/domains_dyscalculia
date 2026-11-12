@@ -131,13 +131,13 @@ def render_surf_panel(surf_mesh, bg_map, surf_map_hemi, view, cmap, vmin, vmax,
     return img.crop((c0, r0, c1, r1))
 
 
-def add_panel_letter(ax, letter, dx=-0.15, dy=1.05, fontsize=12):
-    """Nature-style lowercase bold panel letter, top-left, outside the axes."""
+def add_panel_letter(ax, letter, dx=-0.15, dy=1.05, fontsize=14):
+    """Panel letter, top-left, outside the axes (regular weight, 14 pt: paper style)."""
     ax.text(dx, dy, letter, transform=ax.transAxes, fontsize=fontsize,
-            fontweight='bold', va='bottom', ha='right')
+            fontweight='normal', va='bottom', ha='right')
 
 
-def add_panel_letter_fig(fig, letter, x, y, fontsize=12, fontweight='bold'):
+def add_panel_letter_fig(fig, letter, x, y, fontsize=14, fontweight='normal'):
     """Panel letter placed in *figure* coordinates, for a shared letter baseline.
 
     add_panel_letter() offsets from an axes, which drifts as soon as the panels it
@@ -148,14 +148,14 @@ def add_panel_letter_fig(fig, letter, x, y, fontsize=12, fontweight='bold'):
     fig.text(x, y, letter, fontsize=fontsize, fontweight=fontweight, va='bottom', ha='left')
 
 
-def add_panel_heading_fig(fig, letter, heading, x, y, fontsize=12, heading_size=10,
-                          gap_in=0.22, heading_x=None, letter_weight='bold'):
+def add_panel_heading_fig(fig, letter, heading, x, y, fontsize=14, heading_size=10,
+                          gap_in=0.22, heading_x=None, letter_weight='normal'):
     """Panel letter + plain descriptive heading on the same baseline, figure coords.
 
     By default the heading follows the letter at `gap_in` inches (independent of figure
     width). Pass `heading_x` (figure coords) to instead centre the heading over its panel
     -- e.g. the midpoint of the panel's axes -- with the letter staying top-left.
-    `letter_weight` defaults to bold (Nature-style); Fig 1 v2 uses 'normal' + a larger size.
+    Panel letters are regular weight, 14 pt, in every paper figure.
     """
     add_panel_letter_fig(fig, letter, x, y, fontsize=fontsize, fontweight=letter_weight)
     if heading_x is None:
