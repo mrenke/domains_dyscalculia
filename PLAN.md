@@ -16,7 +16,7 @@ this repo
 - **Outputs:** `ds-dnumrisk/paper_materials/domains_dyscalculia_v01/`, one subfolder per result section, `numbers.json` at its root. Each script owns named sections of `numbers.json` and records its script, input file(s) and repo commit. The text quotes only numbers from there.
 - **Envs, split by domain:**
   - behaviour = `dyscalculic_ddm`: `pipelines/behaviour_model/`, `analysis/01`, `02`, `05`
-  - neural = `numrefields`: `pipelines/nprf/`, `analysis/03`, `04`; has `pfm_pattern_pipeline` installed (editable)
+  - neural = `numrefields`: `pipelines/nprf/`, `pipelines/pfm/`, `analysis/03`, `04` (PFM helpers in `analysis/pfm_maps/`)
 
 ## 2. Paper items → scripts
 
@@ -39,7 +39,8 @@ Fits (`pipelines/behaviour_model/`, not rerun; the traces in use are the origina
 
 - `fit_bauer.py`: `rdm_max_cont_hn`, `choice_pm_hn`, `ddm_full_cont_hn`, extracted from `ruffgroup/dyscalculic_ddm`.
 - `fit_probit.py`: probit model 2, bambi.
-- `pipelines/nprf/` (GLMsingle betas, nPRF fit, decoding) is still to be copied from `numrisk/fmri_analysis/encoding_model/`, as documentation of the code that was run.
+- `pipelines/nprf/`: GLMsingle betas, nPRF fit, decoding, surface projection (copied from `numrisk`).
+- `pipelines/pfm/`: individual PFM network maps (copied from `pfm_pattern_pipeline`).
 
 ## 3. Decisions, open points, originals
 
