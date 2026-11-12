@@ -255,8 +255,13 @@ def main():
         corrected = multipletests([patch_stats[m]['p'] for m in family], method=method)[1]
         for m, pc in zip(family, corrected):
             patch_stats[m][f'p_{method}'] = float(pc)
-    compact_summary_table(patch_areas, patch_measures, patch_terms, group_labels=GROUP_LABELS,
-                          unit='cm²', decimals=1).to_csv(out / 'dan_patches_summary.csv')
+    table = compact_summary_table(patch_areas, patch_measures, patch_terms, group_labels=GROUP_LABELS,
+                                  unit='cm²', decimals=1)
+    fmt = lambda p: '<0.001' if p < 0.0005 else f'{p:.3f}'
+    for method, col in [('holm', 'p (Holm)'), ('fdr_bh', 'p (FDR)')]:
+        table[col] = [fmt(patch_stats[m][f'p_{method}']) if f'p_{method}' in patch_stats[m] else ''
+                      for m in table.index]
+    table.to_csv(out / 'dan_patches_summary.csv')
 
     # Fig 3: group comparisons, one column: Visual2 and DAN in the NPC, R parietal-lateral patch
     rows = [(npc_areas, 'Visual2', npc_terms, 'Visual2 in NPC'),
