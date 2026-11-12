@@ -13,6 +13,10 @@ python decode_select_voxels_cv.py SUB --bids_folder $B --denoise --mask NPC_R   
 python nPRFparams_to_surf.py SUB --bids_folder $B                    # 4. R² maps to fsaverage
 ```
 
+The paper reports R² in fsLR 32k: `analysis/03_nprf.py` resamples the fsaverage maps of
+step 4 with Connectome Workbench (`wb_command -metric-resample`, HCP `resample_fsaverage`
+spheres, ADAP_BARY_AREA).
+
 Outputs under `derivatives/`: `glm_stim1.denoise/`, `encoding_model.denoise/` (R² maps,
 volume + surface), `encoding_model.cv.denoise/`, `decoded_pdfs_stim1.volume.cv_vselect.denoise/`.
 
