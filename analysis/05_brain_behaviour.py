@@ -85,7 +85,7 @@ df_bn = (behav_pmc_rdm.join(behav_cognitive, how='outer').join(nprf, how='outer'
 # numerical precision first (Weber fraction next to perceptual noise), then math skill,
 # then the general cognitive tests
 behav_vars = ['weber_transformed', 'perceptual_noise_sd', 'memory_noise_sd', 'a',
-              'skill_score', 'me', 'kn', 'erfassungsspanne']
+              'skill_score', 'kn', 'me', 'erfassungsspanne']
 neural_vars = ['neural_numsense_precision', 'mean_R2', 'Visual2_size', 'Dorsal-attention_size',
                'R_parietal-lateral']
 
