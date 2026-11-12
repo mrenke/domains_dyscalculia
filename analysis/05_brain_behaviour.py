@@ -82,7 +82,10 @@ pfm = (pd.read_csv(config.PFM_SUBJECT_MEASURES).set_index('subject')
 df_bn = (behav_pmc_rdm.join(behav_cognitive, how='outer').join(nprf, how='outer')
          .join(pfm, how='outer').join(group_df[['group']], how='inner'))
 
-behav_vars = list(behav_pmc_rdm.columns) + list(behav_cognitive.columns)
+# numerical precision first (Weber fraction next to perceptual noise), then math skill,
+# then the general cognitive tests
+behav_vars = ['weber_transformed', 'perceptual_noise_sd', 'memory_noise_sd', 'a',
+              'skill_score', 'me', 'kn', 'erfassungsspanne']
 neural_vars = ['neural_numsense_precision', 'mean_R2', 'Visual2_size', 'Dorsal-attention_size',
                'R_parietal-lateral']
 
