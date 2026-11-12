@@ -14,12 +14,13 @@ hemisphere; reference patches = those of the reference atlas (≥ 10 vertices), 
 centroid; each subject patch is assigned whole to the reference territory holding most of
 its vertices; areas of patches in one territory are summed; no patch → missing. The four
 largest reference patches per hemisphere are analysed; parietal-lateral (L, R, bilateral)
-is the primary region, the other six go to the supplement. Group tests: t-test if the
+is the primary region; all eight are in the patch table. Group tests: t-test if the
 pooled measure passes normaltest (alpha .05), else Mann-Whitney U (two-sided); both tests
 are stored in numbers.json for every measure. For the
 8 reference patches also Holm- and FDR-corrected p (family = the 8 patches). Supp Table 3:
 whole-brain area per network (networks in >= half of the subjects; missing = 0 cm²),
-Holm/FDR over those networks.
+Holm/FDR over those networks. Supplement: the three findings (Visual2 and DAN in the NPC,
+R parietal-lateral patch) with the maps labelled by Jaccard per community and one-to-one.
 
 Outputs (config.OUT_PFM): figure panels (PDF), summary tables (CSV), pfm_subject_measures.csv
 (read by Fig 4), section 'pfm_networks' of config.NUMBERS_FILE.
@@ -57,6 +58,12 @@ NPC_NETWORKS = ['Dorsal-attention', 'Somatomotor', 'Visual2']   # present in the
 PARIETAL = ['L_parietal-lateral', 'R_parietal-lateral', 'bilateral_parietal-lateral']
 OTHER_LOBES = ['frontal-lateral', 'frontal-medial-dorsal', 'temporal']
 EXAMPLES_NPC = {1: 'Control', 45: 'Dyscalculia'}
+# Supplement: the three findings under the Jaccard labelling rules (same Infomap communities,
+# reference, consensus and patch assignment; only community -> network labelling differs)
+LABELLING = {'plurality': REF, 'jaccard_per_community': f'{REF}_match-jaccardcomm',
+             'jaccard_one_to_one': f'{REF}_match-jaccard'}
+FINDINGS = {'npc_visual2': 'Visual2 in NPC', 'npc_dan': 'DAN in NPC',
+            'R_parietal-lateral': 'R parietal-lateral DAN patch'}
 EXAMPLES_PATCH = [57, 52, 13, 34]
 VIEW_L, VIEW_R = (30, 225), (30, -45)      # 'slight posterior-lateral' camera (as Fig 2)
 PATCH_COLORS = ['#D6D6D6', '#222E71', '#26828E', '#35B779', '#B9FD25',
@@ -129,18 +136,18 @@ def grid_figure(imgs, rows, row_label, legend_handles=None, bottom=0.06):
 
 # --- measures ----------------------------------------------------------------------------------
 
-def npc_network_areas(npc):
-    t = roi.roi_network_table(SUBJECTS, REF, npc)            # size in mm², individual areas
+def npc_network_areas(npc, ref=REF):
+    t = roi.roi_network_table(SUBJECTS, ref, npc)            # size in mm², individual areas
     t = t[t['network'].isin(NPC_NETWORKS)]
     wide = t.pivot(index='subject', columns='network', values='size')       # cm² (roi divides by 100)
     wide.index = [int(s.removeprefix('sub-')) if isinstance(s, str) else int(s) for s in wide.index]
     return wide[list(NPC_NETWORKS)]
 
 
-def dan_patch_areas(ref_df, top):
+def dan_patch_areas(ref_df, top, ref=REF):
     rows = []
     for s in SUBJECTS:
-        matched = patches.match_patches(patches.subject_patches(s, REF), ref_df, method='territory')
+        matched = patches.match_patches(patches.subject_patches(s, ref), ref_df, method='territory')
         rows.append(patches.patch_sizes(matched, top).rename(index=lambda _: s))
     wide = pd.concat(rows)
     wide['bilateral_parietal-lateral'] = wide['L_parietal-lateral'] + wide['R_parietal-lateral']
@@ -292,25 +299,6 @@ def main():
             (patch_areas, 'R_parietal-lateral', patch_terms, 'R parietal-lateral DAN patch')]
     group_bars_figure(rows).savefig(out / 'fig3_group_comparisons.pdf')
 
-    # Supplement: the other six reference patches (hemisphere x lobe)
-    fig, axes = plt.subplots(2, 3, figsize=(5.6, 4.2), constrained_layout=True)
-    for col, lobe in enumerate(OTHER_LOBES):
-        vals = [long_for_plot(patch_areas, f'{h}_{lobe}')[f'{h}_{lobe}'] for h in 'LR']
-        top_y, br_y = max(map(panel_top, vals)), max(map(panel_bracket_y, vals))
-        for row, h in enumerate('LR'):
-            m = f'{h}_{lobe}'
-            ax = axes[row, col]
-            plot_group_comparison_panel(ax, long_for_plot(patch_areas, m), m,
-                                        'Patch area (cm²)' if col == 0 else '', patch_terms[m][0],
-                                        ymax=top_y, bracket_y=br_y, dot_size=3)
-            ax.set_xticklabels([])
-            add_subpanel_label(ax, m.replace('_', ' '), dy=1.05, fontsize=7)
-    handles = [mpatches.Patch(color=GROUP_PALETTE[g], alpha=0.5, label=g) for g in GROUP_ORDER]
-    fig.legend(handles=handles, loc='lower center', ncol=2, bbox_to_anchor=(0.5, -0.05),
-               frameon=False, fontsize=8)
-    sns.despine(fig=fig, offset=5, trim=True)
-    fig.savefig(out / 'suppfig_dan_other_patches.pdf', bbox_inches='tight')
-
     # Fig 3: example subjects, right-hemisphere patches coloured by assigned territory
     fig, axes = plt.subplots(1, 4, figsize=(7.25, 2.6))
     for ax, s in zip(axes, EXAMPLES_PATCH):
@@ -326,6 +314,20 @@ def main():
                            dy=1.03, fontsize=7)
     fig.savefig(out / 'fig3_dan_patches_examples.pdf', bbox_inches='tight')
 
+    # Supplement: the three findings per labelling rule
+    lab_stats, lab_rows = {}, []
+    for rule, ref in LABELLING.items():
+        a = npc_network_areas(npc, ref)
+        d = pd.DataFrame({'npc_visual2': a['Visual2'], 'npc_dan': a['Dorsal-attention'],
+                          'R_parietal-lateral': dan_patch_areas(ref_df, top, ref)['R_parietal-lateral']}
+                         ).join(groups, how='inner')
+        lab_stats[rule], terms = group_tests(d, list(FINDINGS))
+        table = compact_summary_table(d, list(FINDINGS), terms, group_labels=GROUP_LABELS,
+                                      unit='cm²', decimals=1)
+        table.insert(0, 'labelling', rule)
+        lab_rows.append(table.rename(index=FINDINGS))
+    pd.concat(lab_rows).to_csv(out / 'supp_labelling_rules_findings.csv')
+
     # per-subject measures for Fig 4: the three measures of interest only
     subj = pd.DataFrame({'group': groups,
                          'npc_visual2_cm2': npc_areas['Visual2'],
@@ -339,7 +341,7 @@ def main():
         'labelling': 'plurality', 'patch_assignment': 'territory (reference patches >= 10 vertices)',
         'reference_patches_analysed': top,
         'npc_networks': npc_stats, 'dan_patches': patch_stats,
-        'wholebrain_networks': whole_stats, 'wholebrain_n_subjects_with_network': n_present,
+        'wholebrain_networks': whole_stats, 'labelling_rules': lab_stats, 'wholebrain_n_subjects_with_network': n_present,
     })
 
     for name, st in {**npc_stats, **patch_stats}.items():
