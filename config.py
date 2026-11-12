@@ -38,6 +38,12 @@ DDM_TRACE = COGMODELS_DIR / 'model-ddm_full_cont_hn_trace.nc'
 # Probit model 2 (bambi): chose_n2 ~ x + x*n1*group + (x*n1|subject)
 PROBIT_TRACE = COGMODELS_DIR / 'probit_model-2_trace.netcdf'   # copied from the Mac 2026-11-11
 
+# PFM network maps (pipelines/pfm/) and what the analyses on them need (analysis/pfm_maps/)
+PFM_ROOT = BIDS_RAW / 'derivatives' / 'pfm_fslr'            # sub-*/networks, cm, anat; atlases/
+PFM_REF = 'ca19magjudgeDDnr'                                 # reference map used for labelling
+NPC_MASK_DIR = BIDS_RAW / 'derivatives' / 'surface_masks'    # desc-NPC_<H>_space-fslr_den-32k_*.label.gii
+NEUROMAPS_FSLR = Path(os.environ.get('NEUROMAPS_FSLR', '/home/ubuntu/neuromaps-data/atlases/fsLR'))
+
 # --- outputs ------------------------------------------------------------------------------
 # Fresh, versioned folder written only by this repo. Never write into the files directly
 # under paper_materials/ (submitted version, old names).
