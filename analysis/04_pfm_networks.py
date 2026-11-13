@@ -19,7 +19,7 @@ pooled measure passes normaltest (alpha .05), else Mann-Whitney U (two-sided); b
 are stored in numbers.json for every measure. For the
 8 reference patches also Holm- and FDR-corrected p (family = the 8 patches). Supp Table 3:
 whole-brain area per network (networks in >= half of the subjects; missing = 0 cm²),
-Holm/FDR over those networks. Supplement: the three findings (Visual2 and DAN in the NPC,
+Holm/FDR over those networks. Data quality: PFM-NSI (pipelines/pfm step 09) summarised. Supplement: the three findings (Visual2 and DAN in the NPC,
 R parietal-lateral patch) with the maps labelled by Jaccard per community and one-to-one.
 
 Outputs (config.OUT_PFM): figure panels (PDF), summary tables (CSV), pfm_subject_measures.csv
@@ -209,6 +209,32 @@ def long_for_plot(df, m):
 
 # --- main --------------------------------------------------------------------------------------
 
+def nsi_quality(groups):
+    """PFM-NSI data quality (Lynch et al. 2026): summary NSI, P(PFM-usable), decisions,
+    DD vs TD, relation to the retained amount of data."""
+    from scipy.stats import spearmanr
+    q = pd.read_csv(config.PFM_QC_NSI)
+    q['subject'] = q['subject'].str.removeprefix('sub-').astype(int)
+    q = q.set_index('subject').join(groups.rename('g'), how='inner')
+    c, d = q.loc[q['g'] == 0], q.loc[q['g'] == 1]
+    rng = lambda v: {'median': float(v.median()), 'min': float(v.min()), 'max': float(v.max())}
+    return {
+        'n_subjects': int(len(q)),
+        'summary_nsi': rng(q['summary_nsi']), 'p_usable': rng(q['p_hat']),
+        'retained_min': rng(q['retained_min']),
+        'decisions': q['decision'].value_counts().to_dict(),
+        'n_p_usable_below_0.4': int((q['p_hat'] < 0.4).sum()),
+        'control': {'summary_nsi_median': float(c['summary_nsi'].median()), 'p_usable_median': float(c['p_hat'].median()),
+                    'decisions': c['decision'].value_counts().to_dict()},
+        'dyscalculia': {'summary_nsi_median': float(d['summary_nsi'].median()), 'p_usable_median': float(d['p_hat'].median()),
+                        'decisions': d['decision'].value_counts().to_dict()},
+        'group_test_summary_nsi': {'U': float(mannwhitneyu(c['summary_nsi'], d['summary_nsi']).statistic),
+                                   'p': float(mannwhitneyu(c['summary_nsi'], d['summary_nsi']).pvalue)},
+        'nsi_vs_retained_min': {'spearman_rho': float(spearmanr(q['summary_nsi'], q['retained_min'])[0]),
+                                'p': float(spearmanr(q['summary_nsi'], q['retained_min'])[1])},
+    }
+
+
 def main():
     out = Path(config.OUT_PFM)
     out.mkdir(parents=True, exist_ok=True)
@@ -337,10 +363,11 @@ def main():
     subj.to_csv(config.PFM_SUBJECT_MEASURES)
 
     write_section('pfm_networks', __file__,
-                  {'pfm_root': str(config.PFM_ROOT), 'reference': REF, 'groups': str(config.GROUP_FILE)}, {
+                  {'pfm_root': str(config.PFM_ROOT), 'reference': REF, 'groups': str(config.GROUP_FILE), 'qc_nsi': str(config.PFM_QC_NSI)}, {
         'labelling': 'plurality', 'patch_assignment': 'territory (reference patches >= 10 vertices)',
         'reference_patches_analysed': top,
         'npc_networks': npc_stats, 'dan_patches': patch_stats,
+        'data_quality_pfm_nsi': nsi_quality(groups),
         'wholebrain_networks': whole_stats, 'labelling_rules': lab_stats, 'wholebrain_n_subjects_with_network': n_present,
     })
 

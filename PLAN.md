@@ -32,6 +32,7 @@ this repo
 | Decoding precision (nPRF r) | `analysis/03_nprf.py` | read from `decoding_r.csv` (2024) for now |
 | Supp Fig 3: DAN (PFM) and nPRF R² overlay, example subjects, fsLR 32k | `analysis/supplement/supp_fig3_dan_nprf_overlay.py` | ✅ sub-01, 12 (control), 17, 51 (DD); R² > 0.02, sub-12 > 0.05 |
 | Fig 3, Supp Tables 3–4 (NPC networks, DAN patches) + Supp Fig other DAN patches | `analysis/04_pfm_networks.py` | ✅ territory matching; parietal-lateral in the main figure, frontal/temporal patches in the supplement |
+| Methods: PFM data quality (PFM-NSI: summary NSI, P(usable), decisions, DD vs TD) | `analysis/04_pfm_networks.py` (from `pipelines/pfm/09_qc_nsi.py`) | ✅ median NSI 0.52, none excluded, DD = TD (p = .51) |
 | Supp Note: PFM labelling sensitivity (Jaccard) | `pfm_pattern_pipeline/projects/dnumrisk/paperDD_labelling_sensitivity.py` | numbers exist there; decide whether to bring here |
 | Fig 4, Williams tests, Supp Note 4 | `analysis/05_brain_behaviour.py` | ✅ from the per-subject files of 02–04 |
 | Table 1 (participants) | `analysis/06_participants.py` | open: find the script |

@@ -10,6 +10,7 @@ Run from this folder (the scripts import the local `config.py`, which holds the 
 python run_pipeline.py                     # steps 01–04b, all subjects
 python run_pipeline.py --steps 03 04 04b   # only some steps
 python 06_comp_indVertexArea.py            # individual vertex areas
+python 09_qc_nsi.py --all --collect        # data quality, PFM-NSI (Lynch et al. 2026; needs pfm-nsi)
 ```
 
 Outputs: `derivatives/pfm_fslr/sub-*/`. The analyses read

@@ -42,6 +42,7 @@ PROBIT_TRACE = COGMODELS_DIR / 'probit_model-2_trace.netcdf'   # copied from the
 # PFM network maps (pipelines/pfm/) and what the analyses on them need (analysis/pfm_maps/)
 PFM_ROOT = DNUMRISK_ROOT / 'derivatives' / 'pfm_fslr'       # sub-*/networks, cm (meta), anat; atlases/
 PFM_REF = 'ca19magjudgeDDnr'                                 # reference map used for labelling
+PFM_QC_NSI = PFM_ROOT / 'qc_nsi' / 'qc_nsi_summary.csv'     # PFM-NSI data quality per subject (pipelines/pfm step 09)
 NPC_MASK_DIR = DNUMRISK_ROOT / 'derivatives' / 'surface_masks'   # desc-NPC_<H>_space-fslr_den-32k_*.label.gii
 # fsLR templates of neuromaps (neuromaps.datasets.fetch_atlas('fsLR', '32k') downloads them)
 NEUROMAPS_FSLR = Path(os.environ.get('NEUROMAPS_FSLR', Path.home() / 'neuromaps-data' / 'atlases' / 'fsLR'))
