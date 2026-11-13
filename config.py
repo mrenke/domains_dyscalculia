@@ -1,8 +1,10 @@
 """All paths in one place.
 
-Every script reads its inputs and writes its outputs through the names defined here.
-Set the environment variable DNUMRISK_ROOT to run on a machine where the dataset lives
-elsewhere (e.g. the Mac copy under ~/data/ds-dnumrisk).
+Every analysis script reads its inputs from, and writes its outputs to, one dataset root
+(DNUMRISK_ROOT: the ds-dnumrisk folder on the AdaBD share). On another machine set the
+environment variable DNUMRISK_ROOT to where that folder is mounted, e.g.
+    export DNUMRISK_ROOT=/Volumes/G_ADABD_Largefiles$/Data/SMILE_Data/DNumRisk/ds-dnumrisk
+The pipelines (pipelines/) keep their own paths; they ran on the cloud VM.
 """
 import os
 from pathlib import Path
@@ -13,16 +15,15 @@ REPO_ROOT = Path(__file__).resolve().parent
 DNUMRISK_ROOT = Path(os.environ.get(
     'DNUMRISK_ROOT', '/mnt_AdaBD_largefiles/Data/SMILE_Data/DNumRisk/ds-dnumrisk'))
 
-# subject -> group (0 = control, 1 = dyscalculia). The copy under /mnt_03/ds-dnumrisk is
-# byte-identical (checked 2026-11-11); this one is the single source for the repo.
+# subject -> group (0 = control, 1 = dyscalculia)
 GROUP_FILE = DNUMRISK_ROOT / 'group_assignment.csv'
 
-# raw BIDS dataset (magjudge events) plus the raw cognitive-test tables
-BIDS_RAW = Path(os.environ.get('DNUMRISK_BIDS', '/mnt_03/ds-dnumrisk'))
-PHENOTYPE_RAW = BIDS_RAW / 'derivatives' / 'phenotype'
+# BIDS events (sub-*/ses-1/func/*magjudge*_events.tsv) and the cognitive-test tables
+BIDS_RAW = DNUMRISK_ROOT
+PHENOTYPE_RAW = DNUMRISK_ROOT / 'derivatives' / 'phenotype'
 COGNITIVE_FILES = {
     'iq': PHENOTYPE_RAW / 'iq-scores_ids2.csv',                             # me, kn
-    'math': PHENOTYPE_RAW / 'math_skill&confidence&anxiety-means.csv',       # skill_score (DEMAT)
+    'math': PHENOTYPE_RAW / 'math_skill-confidence-anxiety-means.csv',       # skill_score (DEMAT)
     'corsi': PHENOTYPE_RAW / 'visio-spatial-WM_CBTtask-params.csv',          # erfassungsspanne
     'panamath': BIDS_RAW / 'add_tables' / 'panamath_AllRunsSummary.csv',     # Weber fraction
 }
@@ -31,7 +32,7 @@ COGMODELS_DIR = DNUMRISK_ROOT / 'derivatives' / 'cogmodels_magjudge'
 # Main PMC-RDM fit: race diffusion model, group term on all 6 parameters (see CLAUDE.md).
 PMC_RDM_TRACE = COGMODELS_DIR / 'model-rdm_max_cont_hn_trace.nc'
 # Choice-only PMC (Supp Note 1, "Choice-only PMC"); group term on the two noise SDs.
-PMC_CHOICE_TRACE = BIDS_RAW / 'derivatives' / 'cogmodels_magjudge' / 'model-choice_pm_hn_trace.nc'
+PMC_CHOICE_TRACE = COGMODELS_DIR / 'model-choice_pm_hn_trace.nc'
 # DDM, group term on 4 parameters: LOO / PPC comparison with the RDM (Supp Fig 4).
 # Copied from sciencecluster:/shares/zne.uzh/gdehol/dyscalculic_ddm/ on 2026-11-12.
 DDM_TRACE = COGMODELS_DIR / 'model-ddm_full_cont_hn_trace.nc'
@@ -39,14 +40,15 @@ DDM_TRACE = COGMODELS_DIR / 'model-ddm_full_cont_hn_trace.nc'
 PROBIT_TRACE = COGMODELS_DIR / 'probit_model-2_trace.netcdf'   # copied from the Mac 2026-11-11
 
 # PFM network maps (pipelines/pfm/) and what the analyses on them need (analysis/pfm_maps/)
-PFM_ROOT = BIDS_RAW / 'derivatives' / 'pfm_fslr'            # sub-*/networks, cm, anat; atlases/
+PFM_ROOT = DNUMRISK_ROOT / 'derivatives' / 'pfm_fslr'       # sub-*/networks, cm (meta), anat; atlases/
 PFM_REF = 'ca19magjudgeDDnr'                                 # reference map used for labelling
-NPC_MASK_DIR = BIDS_RAW / 'derivatives' / 'surface_masks'    # desc-NPC_<H>_space-fslr_den-32k_*.label.gii
-NEUROMAPS_FSLR = Path(os.environ.get('NEUROMAPS_FSLR', '/home/ubuntu/neuromaps-data/atlases/fsLR'))
+NPC_MASK_DIR = DNUMRISK_ROOT / 'derivatives' / 'surface_masks'   # desc-NPC_<H>_space-fslr_den-32k_*.label.gii
+# fsLR templates of neuromaps (neuromaps.datasets.fetch_atlas('fsLR', '32k') downloads them)
+NEUROMAPS_FSLR = Path(os.environ.get('NEUROMAPS_FSLR', Path.home() / 'neuromaps-data' / 'atlases' / 'fsLR'))
 
 # nPRF derivatives (pipelines/nprf/)
-NPRF_DIR = BIDS_RAW / 'derivatives' / 'encoding_model.denoise'       # R² maps, T1w + fsLR 32k
-IPS_MASK_DIR = BIDS_RAW / 'derivatives' / 'ips_masks'                # native-T1w NPC masks
+NPRF_DIR = DNUMRISK_ROOT / 'derivatives' / 'encoding_model.denoise'  # R² maps, T1w + fsLR 32k
+IPS_MASK_DIR = DNUMRISK_ROOT / 'derivatives' / 'ips_masks'           # native-T1w NPC masks
 DECODING_R_FILE = DNUMRISK_ROOT / 'derivatives' / 'phenotype' / 'decoding_r.csv'  # nPRF decodability per subject (2024-08)
 NPRF_EXCLUDE = [3]                                                   # sub-03: no nPRF fit (n = 65)
 

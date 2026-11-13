@@ -12,11 +12,12 @@ this repo
   analysis/    reads derivatives → figures, tables, numbers.json
 ```
 
-- **Paths:** all in `config.py`.
+- **Paths:** all in `config.py`. The analysis reads everything from one root, `ds-dnumrisk` on the AdaBD share (since 2026-11-13; the needed subset of the cloud volume `/mnt_03` was copied there). On another machine: `export DNUMRISK_ROOT=<AdaBD mount>/Data/SMILE_Data/DNumRisk/ds-dnumrisk`. The pipelines keep their cloud-VM paths.
+- **Run order:** `01` → `02` → `supplement/supp_fig4` (behaviour env), `03` → `04` → `supplement/supp_fig3` (neural env), then `05` (behaviour env).
 - **Outputs:** `ds-dnumrisk/paper_materials/domains_dyscalculia_v01/`, one subfolder per result section, `numbers.json` at its root. Each script owns named sections of `numbers.json` and records its script, input file(s) and repo commit. The text quotes only numbers from there.
-- **Envs, split by domain:**
-  - behaviour = `dyscalculic_ddm`: `pipelines/behaviour_model/`, `analysis/01`, `02`, `05`
-  - neural = `numrefields`: `pipelines/nprf/`, `pipelines/pfm/`, `analysis/03`, `04` (PFM helpers in `analysis/pfm_maps/`)
+- **Envs, split by domain** (`envs/*.yml`, exported from the cloud VM, Linux pins):
+  - behaviour = `dyscalculic_ddm` (`envs/behaviour.yml`): `pipelines/behaviour_model/`, `analysis/01`, `02`, `05`, `supplement/supp_fig4`
+  - neural = `numrefields` (`envs/neural.yml`): `pipelines/nprf/`, `pipelines/pfm/`, `analysis/03`, `04`, `supplement/supp_fig3` (PFM helpers in `analysis/pfm_maps/`)
 
 ## 2. Paper items → scripts
 
