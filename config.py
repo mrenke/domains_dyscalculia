@@ -27,8 +27,11 @@ COGNITIVE_FILES = {
     'corsi': PHENOTYPE_RAW / 'visio-spatial-WM_CBTtask-params.csv',          # erfassungsspanne
     'panamath': BIDS_RAW / 'add_tables' / 'panamath_AllRunsSummary.csv',     # Weber fraction
 }
-# BIDS participants file: participant_id, age, sex, group
+# BIDS participants file (participant_id, age, sex, group) and phenotype/ (test scores, one
+# TSV per instrument). Read by 06; the other scripts still read COGNITIVE_FILES (same values).
 PARTICIPANTS_FILE = BIDS_RAW / 'participants.tsv'
+PHENOTYPE_BIDS = {name: BIDS_RAW / 'phenotype' / f'{name}.tsv'
+                  for name in ['ids2', 'demat', 'math_attitudes', 'corsi', 'panamath']}
 
 COGMODELS_DIR = DNUMRISK_ROOT / 'derivatives' / 'cogmodels_magjudge'
 # Main PMC-RDM fit: race diffusion model, group term on all 6 parameters (see CLAUDE.md).

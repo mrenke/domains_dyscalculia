@@ -5,7 +5,7 @@
 Environment: either (pandas, scipy).
 
 Inputs (config.py): GROUP_FILE, PARTICIPANTS_FILE (BIDS participants.tsv: age, sex),
-COGNITIVE_FILES (IDS-2 IQ, DEMAT with math anxiety/confidence, Corsi span, Panamath).
+PHENOTYPE_BIDS (BIDS phenotype/: IDS-2, DEMAT, math anxiety/confidence, Corsi, Panamath).
 Group tests as everywhere: t-test if the pooled measure passes normaltest (alpha .05), else
 Mann-Whitney U (two-sided).
 
@@ -34,18 +34,22 @@ MEASURES = {
 }
 
 
+def read_bids(path, columns):
+    df = pd.read_csv(path, sep='\t', na_values='n/a')
+    df.index = df.pop('participant_id').str.removeprefix('sub-').astype(int).rename('subject')
+    return df[columns]
+
+
 def load():
-    f = config.COGNITIVE_FILES
+    f = config.PHENOTYPE_BIDS
     groups = pd.read_csv(config.GROUP_FILE).set_index('subject')['group']
-    demo = pd.read_csv(config.PARTICIPANTS_FILE, sep='\t', usecols=['participant_id', 'age', 'sex'])
-    demo.index = demo.pop('participant_id').str.removeprefix('sub-').astype(int).rename('subject')
-    iq = pd.read_csv(f['iq']).set_index('subject')[['me', 'kn']]
-    math = pd.read_csv(f['math']).set_index('subject')[['skill_score', 'anx_mean', 'conf_mean']]
-    corsi = pd.read_csv(f['corsi']).set_index('subject')[['erfassungsspanne']]
-    pana = (pd.read_csv(f['panamath']).rename(columns={'Subject ID': 'subject'}).set_index('subject')
-            .drop(index=999, errors='ignore')[['Weber Fraction']]
-            .rename(columns={'Weber Fraction': 'weber_fraction'}))
-    return pd.concat([groups, demo, iq, math, corsi, pana], axis=1, join='outer').loc[groups.index]
+    parts = [read_bids(config.PARTICIPANTS_FILE, ['age', 'sex']),
+             read_bids(f['ids2'], ['me', 'kn']),
+             read_bids(f['corsi'], ['erfassungsspanne']),
+             read_bids(f['demat'], ['skill_score']),
+             read_bids(f['math_attitudes'], ['anx_mean', 'conf_mean']),
+             read_bids(f['panamath'], ['weber_fraction'])]
+    return pd.concat([groups, *parts], axis=1, join='outer').loc[groups.index]
 
 
 def main():
@@ -78,7 +82,7 @@ def main():
     table.to_csv(out / 'table1_participants.csv', index=False)
     write_section('participants', __file__,
                   {'groups': str(config.GROUP_FILE), 'participants': str(config.PARTICIPANTS_FILE),
-                   **{k: str(v) for k, v in config.COGNITIVE_FILES.items()}}, values)
+                   **{k: str(v) for k, v in config.PHENOTYPE_BIDS.items()}}, values)
     print(table.to_string(index=False))
 
 
