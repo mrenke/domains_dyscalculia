@@ -27,6 +27,8 @@ COGNITIVE_FILES = {
     'corsi': PHENOTYPE_RAW / 'visio-spatial-WM_CBTtask-params.csv',          # erfassungsspanne
     'panamath': BIDS_RAW / 'add_tables' / 'panamath_AllRunsSummary.csv',     # Weber fraction
 }
+# BIDS participants file: participant_id, age, sex, group
+PARTICIPANTS_FILE = BIDS_RAW / 'participants.tsv'
 
 COGMODELS_DIR = DNUMRISK_ROOT / 'derivatives' / 'cogmodels_magjudge'
 # Main PMC-RDM fit: race diffusion model, group term on all 6 parameters (see CLAUDE.md).

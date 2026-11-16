@@ -35,7 +35,7 @@ this repo
 | Methods: PFM data quality (PFM-NSI: summary NSI, P(usable), decisions, DD vs TD) | `analysis/04_pfm_networks.py` (from `pipelines/pfm/09_qc_nsi.py`) | ✅ median NSI 0.52, none excluded, DD = TD (p = .51) |
 | Supp Note: PFM labelling sensitivity (Jaccard) | `pfm_pattern_pipeline/projects/dnumrisk/paperDD_labelling_sensitivity.py` | numbers exist there; decide whether to bring here |
 | Fig 4, Williams tests, Supp Note 4 | `analysis/05_brain_behaviour.py` | ✅ from the per-subject files of 02–04 |
-| Table 1 (participants) | `analysis/06_participants.py` | open: find the script |
+| Table 1 (participants) | `analysis/06_participants.py` | ✅ reads BIDS `participants.tsv` + phenotype files |
 | Methods: sensitivity / power analysis | `analysis/07_power_sensitivity.py` | ✅ d = 0.72 (worst case 0.76), \|ρ\| = 0.36 |
 
 Fits (`pipelines/behaviour_model/`, not rerun; the traces in use are the originals):
