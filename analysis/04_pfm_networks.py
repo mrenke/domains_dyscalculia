@@ -25,7 +25,7 @@ IQ (IDS-2 Matrizen) ~ area of each DAN patch, partial Spearman with group as cov
 (as in Fig 4), FDR over the 8 patches.
 Data quality: PFM-NSI (pipelines/pfm step 09) summarised. Supplement: the three findings (Visual2 and DAN in the NPC,
 R parietal-lateral patch), and visuospatial IQ ~ NPC DAN, with the maps labelled by Jaccard
-per community and one-to-one.
+per community (Supp Note 2).
 
 Outputs (config.OUT_PFM): figure panels (PDF), summary tables (CSV), pfm_subject_measures.csv
 (read by Fig 4), section 'pfm_networks' of config.NUMBERS_FILE.
@@ -66,10 +66,9 @@ NPC_NETWORKS = ['Dorsal-attention', 'Somatomotor', 'Visual2']   # present in the
 PARIETAL = ['L_parietal-lateral', 'R_parietal-lateral', 'bilateral_parietal-lateral']
 OTHER_LOBES = ['frontal-lateral', 'frontal-medial-dorsal', 'temporal']
 EXAMPLES_NPC = {1: 'Control', 45: 'Dyscalculia'}
-# Supplement: the three findings under the Jaccard labelling rules (same Infomap communities,
+# Supplement: the three findings under Jaccard-per-community labelling (same Infomap communities,
 # reference, consensus and patch assignment; only community -> network labelling differs)
-LABELLING = {'plurality': REF, 'jaccard_per_community': f'{REF}_match-jaccardcomm',
-             'jaccard_one_to_one': f'{REF}_match-jaccard'}
+LABELLING = {'plurality': REF, 'jaccard_per_community': f'{REF}_match-jaccardcomm'}
 FINDINGS = {'npc_visual2': 'Visual2 in NPC', 'npc_dan': 'DAN in NPC',
             'R_parietal-lateral': 'R parietal-lateral DAN patch'}
 EXAMPLES_PATCH = [57, 52, 13, 34]
