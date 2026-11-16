@@ -11,8 +11,9 @@ vertex areas (PFM_ROOT, pipelines/pfm/ step 06), GROUP_FILE. Subjects 1–66 wit
 NPRF_EXCLUDE (n = 65).
 
 Decodability: per subject, Pearson r between decoded and presented numerosity (right NPC),
-read from DECODING_R_FILE. Measures within the NPC (fsLR 32k): mean and median R², and the area with R² > 0.02 (cm²,
-summed individual vertex areas). Threshold sensitivity: area share above 0.01–0.05 and mean
+read from DECODING_R_FILE. Measures within the NPC (fsLR 32k): mean and median R², and the share of NPC area with
+R² > 0.02 (%, individual vertex areas). Effect sizes (Cohen's d, bootstrap CI;
+analysis/effect_sizes.py); decodability ~ mean R² (Spearman). Threshold sensitivity: area share above 0.01–0.05 and mean
 R² of the top 2–20% vertices. Robustness: the same in native T1w space (voxel counts).
 Group tests: t-test if the pooled measure passes normaltest (alpha .05), else
 Mann-Whitney U (two-sided).
@@ -33,11 +34,13 @@ import numpy as np
 import pandas as pd
 import seaborn as sns
 from matplotlib.transforms import Bbox
+from scipy.stats import spearmanr
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE.parent), str(HERE)]
 import config  # noqa: E402
 from paper_numbers import write_section  # noqa: E402
+from effect_sizes import effect_sizes  # noqa: E402
 from plotting import (set_style, render_surf_panel, plot_group_comparison_panel,  # noqa: E402
                       add_panel_heading_fig, GROUP_LABELS)
 from pfm_maps import data as pfm_data, surfaces  # noqa: E402
@@ -45,7 +48,7 @@ from pfm_maps.stats import between_group_comparison, compact_summary_table  # no
 
 SUBJECTS = [s for s in range(1, 67) if s not in config.NPRF_EXCLUDE]
 R2_THR = 0.02
-AREA = f'area_cm2(r2>{R2_THR})'
+PCT = f'pct_NPC(r2>{R2_THR})'
 THRESHOLDS = [0.01, 0.02, 0.03, 0.04, 0.05]
 TOP_PCTS = [2, 5, 10, 20]
 VMIN, VMAX = 0.02, 0.03
@@ -150,7 +153,7 @@ def figure2(maps, groups, df, terms):
     d = df.reset_index()
     d['group_label'] = d['group'].map(GROUP_LABELS)
     for k, (m, ylabel) in enumerate([('mean_R2', 'Mean R² (NPC)'),
-                                     (AREA, f'Area, R² > {R2_THR} (cm²)')]):
+                                     (PCT, f'NPC area with R² > {R2_THR} (%)')]):
         ax = fig.add_axes(box(b_l, b_t - b_h - k * (b_h + b_gap), b_w, b_h))
         plot_group_comparison_panel(ax, d, m, ylabel, terms[m][0], dot_size=3)
         ax.yaxis.label.set_size(9)
@@ -177,7 +180,7 @@ def main():
     for s in SUBJECTS:
         r2, va = maps.loc[s].values[npc], pfm_data.load_vertex_areas(s)[npc]
         rows.append({'subject': s, 'mean_R2': r2.mean(), 'median_R2': np.median(r2),
-                     AREA: va[r2 > R2_THR].sum() / 100})
+                     PCT: 100 * va[r2 > R2_THR].sum() / va.sum()})
         top = np.sort(r2)[::-1]
         row = {'subject': s}
         row.update({f'pct_NPC(r2>{t})': 100 * va[r2 > t].sum() / va.sum() for t in THRESHOLDS})
@@ -193,14 +196,17 @@ def main():
                         f'n_voxels(r2>{R2_THR})': int((v > R2_THR).sum())}
                        for s, v in t1_vals.items() if v is not None]).set_index('subject').join(groups)
 
-    measures = ['mean_R2', 'median_R2', AREA]
+    measures = ['mean_R2', 'median_R2', PCT]
     stats_fslr, terms = group_tests(df, measures)
     stats_dec, _ = group_tests(df, ['decodability_r'])
+    rho, p = spearmanr(df['decodability_r'], df['mean_R2'], nan_policy='omit')
+    dec_vs_r2 = {'test': 'Spearman', 'rho': float(rho), 'p': float(p),
+                 'n': int(df[['decodability_r', 'mean_R2']].dropna().shape[0])}
     stats_thr, terms_thr = group_tests(df_thr, [c for c in df_thr.columns if c != 'group'])
     stats_t1, _ = group_tests(t1, [c for c in t1.columns if c != 'group'])
 
     compact_summary_table(df, measures, terms, group_labels=GROUP_LABELS,
-                          decimals={'mean_R2': 4, 'median_R2': 4, AREA: 2}).to_csv(out / 'nprf_r2_summary.csv')
+                          decimals={'mean_R2': 4, 'median_R2': 4, PCT: 1}).to_csv(out / 'nprf_r2_summary.csv')
     compact_summary_table(df_thr, list(terms_thr), terms_thr, group_labels=GROUP_LABELS,
                           decimals={m: (1 if m.startswith('pct') else 4) for m in terms_thr}
                           ).to_csv(out / 'nprf_r2_threshold_sensitivity_summary.csv')
@@ -213,7 +219,8 @@ def main():
                   {'r2_maps': str(config.NPRF_DIR), 'decodability': str(config.DECODING_R_FILE), 'npc_mask': str(config.NPC_MASK_DIR),
                    'npc_mask_T1w': str(config.IPS_MASK_DIR), 'vertex_areas': str(config.PFM_ROOT)}, {
         'n_subjects': len(SUBJECTS), 'excluded': config.NPRF_EXCLUDE, 'r2_threshold': R2_THR,
-        'fsLR_npc': stats_fslr, 'decodability': stats_dec, 'threshold_sensitivity': stats_thr, 'native_T1w_npc': stats_t1,
+        'fsLR_npc': stats_fslr, 'fsLR_npc_effect_sizes': effect_sizes(df, measures),
+        'decodability': stats_dec, 'decodability_vs_mean_R2': dec_vs_r2, 'threshold_sensitivity': stats_thr, 'native_T1w_npc': stats_t1,
         'native_T1w_missing_mask': t1_missing,
     })
     for name, st in {**stats_fslr, **{f'T1w {k}': v for k, v in stats_t1.items()}}.items():

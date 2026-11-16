@@ -72,16 +72,14 @@ CHOICE_PARAMS = {'perceptual_noise_sd': 'softplus', 'memory_noise_sd': 'softplus
 
 FIG1E_PARAMS = ['perceptual_noise_sd', 'memory_noise_sd', 'a']   # w_0: Supp Note only
 
-# Supp Fig 1 rows/columns, ordered by increasing model commitment: raw -> probit -> PMC-RDM,
-# choice-only PMC last (a convergence check, not the reported model). w_s is not shown,
+# Supp Fig 1 rows/columns, ordered by increasing model commitment: raw -> probit -> PMC-RDM.
+# The choice-only PMC is not in the matrix (group level only, Supp Note 1). w_s is not shown,
 # as in the submitted figure.
 TASK_VARS = ['accuracy', 'rt', 'gamma', 'n1_slope',
-             'perceptual_noise_sd', 'memory_noise_sd', 'a', 'w_0', 't0',
-             'perceptual_noise_sd_choice', 'memory_noise_sd_choice']
+             'perceptual_noise_sd', 'memory_noise_sd', 'a', 'w_0', 't0']
 MODEL_CLASS = {'accuracy': 'Raw', 'rt': 'Raw', 'gamma': 'Probit', 'n1_slope': 'Probit',
                'perceptual_noise_sd': 'PMC-RDM', 'memory_noise_sd': 'PMC-RDM', 'a': 'PMC-RDM',
-               'w_0': 'PMC-RDM', 't0': 'PMC-RDM',
-               'perceptual_noise_sd_choice': 'PMC', 'memory_noise_sd_choice': 'PMC'}
+               'w_0': 'PMC-RDM', 't0': 'PMC-RDM'}
 COG_VARS = ['skill_score', 'me', 'kn', 'erfassungsspanne', 'weber_transformed']
 SUPP2_PMC_VARS = ['perceptual_noise_sd', 'memory_noise_sd', 'a']
 

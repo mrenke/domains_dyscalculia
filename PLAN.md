@@ -13,7 +13,7 @@ this repo
 ```
 
 - **Paths:** all in `config.py`. The analysis reads everything from one root, `ds-dnumrisk` on the AdaBD share (since 2026-11-13; the needed subset of the cloud volume `/mnt_03` was copied there). On another machine: `export DNUMRISK_ROOT=<AdaBD mount>/Data/SMILE_Data/DNumRisk/ds-dnumrisk`. The pipelines keep their cloud-VM paths.
-- **Run order:** `01` → `02` → `supplement/supp_fig4` (behaviour env), `03` → `04` → `supplement/supp_fig3` (neural env), then `05` (behaviour env).
+- **Run order:** `01` → `02` → `supplement/supp_fig4` (behaviour env), `03` → `04` → `supplement/supp_fig3` (neural env), then `05` (behaviour env), `07` (either env). `04 --no-figures`: numbers and tables only.
 - **Outputs:** `ds-dnumrisk/paper_materials/domains_dyscalculia_v01/`, one subfolder per result section, `numbers.json` at its root. Each script owns named sections of `numbers.json` and records its script, input file(s) and repo commit. The text quotes only numbers from there.
 - **Envs, split by domain** (`envs/*.yml`, exported from the cloud VM, Linux pins):
   - behaviour = `dyscalculic_ddm` (`envs/behaviour.yml`): `pipelines/behaviour_model/`, `analysis/01`, `02`, `05`, `supplement/supp_fig4`
@@ -36,7 +36,7 @@ this repo
 | Supp Note: PFM labelling sensitivity (Jaccard) | `pfm_pattern_pipeline/projects/dnumrisk/paperDD_labelling_sensitivity.py` | numbers exist there; decide whether to bring here |
 | Fig 4, Williams tests, Supp Note 4 | `analysis/05_brain_behaviour.py` | ✅ from the per-subject files of 02–04 |
 | Table 1 (participants) | `analysis/06_participants.py` | open: find the script |
-| Methods: sensitivity / power analysis | `analysis/07_power_sensitivity.py` | open, from `paperDD_results_robustness.ipynb` |
+| Methods: sensitivity / power analysis | `analysis/07_power_sensitivity.py` | ✅ d = 0.72 (worst case 0.76), \|ρ\| = 0.36 |
 
 Fits (`pipelines/behaviour_model/`, not rerun; the traces in use are the originals):
 

@@ -49,6 +49,7 @@ from plotting import (set_style, format_pvalue, plot_group_comparison_panel,  # 
 ALPHA = 0.05
 ALTERNATIVE = {'accuracy': 'greater', 'rt': 'less', 'pct_missed': 'less'}   # control vs dyscalculia
 PROBIT_TERMS = {'x:group': 'slope x group', 'n1:group': 'range x group'}
+PROBIT_MAIN = ['x', 'n1']   # slope and number range (reference group: control)
 N_BOOT = 1000   # bootstrap reps for the logistic-fit CI band (display only)
 
 
@@ -155,6 +156,7 @@ def main():
         'n_trials': int(len(trials)), 'n_subjects': int(subj.index.nunique()),
         'group_tests': test_values,
         'probit_group_interactions': probit,
+        'probit_main_effects': {term: probit_term(post, term) for term in PROBIT_MAIN},
     })
 
     for m, v in test_values.items():
