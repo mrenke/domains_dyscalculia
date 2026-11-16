@@ -24,7 +24,8 @@ parietal-lateral patches; R parietal-lateral patch ~ NPC DAN area. Supp table: v
 IQ (IDS-2 Matrizen) ~ area of each DAN patch, partial Spearman with group as covariate
 (as in Fig 4), FDR over the 8 patches.
 Data quality: PFM-NSI (pipelines/pfm step 09) summarised. Supplement: the three findings (Visual2 and DAN in the NPC,
-R parietal-lateral patch) with the maps labelled by Jaccard per community and one-to-one.
+R parietal-lateral patch), and visuospatial IQ ~ NPC DAN, with the maps labelled by Jaccard
+per community and one-to-one.
 
 Outputs (config.OUT_PFM): figure panels (PDF), summary tables (CSV), pfm_subject_measures.csv
 (read by Fig 4), section 'pfm_networks' of config.NUMBERS_FILE.
@@ -361,7 +362,8 @@ def main(FIGURES=True):
 
     # Supplement: visuospatial IQ ~ area of each DAN patch (partial Spearman, group covariate)
     from statsmodels.stats.multitest import multipletests
-    iq = patch_areas.join(load_cognitive()['me'])
+    cog_me = load_cognitive()['me']
+    iq = patch_areas.join(cog_me)
     patch_iq = {}
     for m in patch_measures:
         s = iq[[m, 'me', 'group']].dropna()
@@ -376,13 +378,16 @@ def main(FIGURES=True):
                                                         index=False)
 
     # Supplement: the three findings per labelling rule
-    lab_stats, lab_rows = {}, []
+    lab_stats, lab_rows, lab_iq = {}, [], {}
     for rule, ref in LABELLING.items():
         a = npc_network_areas(npc, ref)
         d = pd.DataFrame({'npc_visual2': a['Visual2'], 'npc_dan': a['Dorsal-attention'],
                           'R_parietal-lateral': dan_patch_areas(ref_df, top, ref)['R_parietal-lateral']}
                          ).join(groups, how='inner')
         lab_stats[rule], terms = group_tests(d, list(FINDINGS))
+        s = d[['npc_dan', 'group']].join(cog_me).dropna()
+        rho, p, n = partial_spearman(s['npc_dan'], s['me'], s['group'])
+        lab_iq[rule] = {'rho': rho, 'p': p, 'n': n}
         table = compact_summary_table(d, list(FINDINGS), terms, group_labels=GROUP_LABELS,
                                       unit='cm²', decimals=1)
         table.insert(0, 'labelling', rule)
@@ -406,7 +411,8 @@ def main(FIGURES=True):
         'R_parietal_lateral_vs_npc_dan': patch_vs_npc,
         'dan_patches_visuospatial_iq': patch_iq,
         'data_quality_pfm_nsi': nsi_quality(groups),
-        'wholebrain_networks': whole_stats, 'labelling_rules': lab_stats, 'wholebrain_n_subjects_with_network': n_present,
+        'wholebrain_networks': whole_stats, 'labelling_rules': lab_stats,
+        'labelling_rules_visuospatial_iq_npc_dan': lab_iq, 'wholebrain_n_subjects_with_network': n_present,
     })
 
     for name, st in {**npc_stats, **patch_stats}.items():
