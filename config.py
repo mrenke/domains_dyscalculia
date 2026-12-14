@@ -34,7 +34,7 @@ PHENOTYPE_BIDS = {name: BIDS_RAW / 'phenotype' / f'{name}.tsv'
                   for name in ['ids2', 'demat', 'math_attitudes', 'corsi', 'panamath']}
 
 COGMODELS_DIR = DNUMRISK_ROOT / 'derivatives' / 'cogmodels_magjudge'
-# Main PMC-RDM fit: race diffusion model, group term on all 6 parameters (see CLAUDE.md).
+# Main PMC-RDM fit: race diffusion model, group term on all 6 parameters.
 PMC_RDM_TRACE = COGMODELS_DIR / 'model-rdm_max_cont_hn_trace.nc'
 # Choice-only PMC (Supp Note 1, "Choice-only PMC"); group term on the two noise SDs.
 PMC_CHOICE_TRACE = COGMODELS_DIR / 'model-choice_pm_hn_trace.nc'
